@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"time"
 
+	docketmcp "github.com/0xkhdr/docket/internal/transport/mcp"
 	"github.com/0xkhdr/docket/internal/workspace"
 )
 
@@ -19,6 +21,7 @@ const usage = `Usage: docket [--help]
        docket --workspace DIR git status PROJECT_ID
        docket --workspace DIR branch link DOCKET_ID
        docket --workspace DIR branch show DOCKET_ID
+       docket --workspace DIR mcp serve --project ID
        docket --workspace DIR create --project ID --title TITLE
        docket --workspace DIR list --project ID
        docket --workspace DIR show ID
@@ -61,6 +64,22 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	root.Usage = func() { fmt.Fprint(stderr, usage) }
 	if err := root.Parse(args); err != nil {
 		return 2
+	}
+	if rest := root.Args(); len(rest) >= 2 && rest[0] == "mcp" && rest[1] == "serve" {
+		f := flag.NewFlagSet("mcp serve", flag.ContinueOnError)
+		f.SetOutput(stderr)
+		project := f.String("project", "", "project ID")
+		if f.Parse(rest[2:]) != nil || f.NArg() != 0 || *dir == "" || *project == "" {
+			fmt.Fprintln(stderr, "docket: MCP requires --workspace DIR and --project ID")
+			return 2
+		}
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+		if err := docketmcp.ServeStdio(ctx, *dir, *project); err != nil && ctx.Err() == nil {
+			fmt.Fprintln(stderr, "docket:", err)
+			return 1
+		}
+		return 0
 	}
 	var action func(context.Context, *workspace.Store) (any, error)
 	open := workspace.OpenReadOnly
