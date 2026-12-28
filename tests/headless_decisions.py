@@ -7,6 +7,7 @@ import pty
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timedelta, timezone
 
 
 def check(binary, root):
@@ -71,6 +72,10 @@ def check(binary, root):
     assert "Choose B" in draft and "Preserve notes" in draft
     assert "unknown" in draft.lower()
     assert draft == call("mr", "draft", docket_id)["markdown"]
+    today = datetime.now(timezone.utc).date()
+    standup = call("standup", docket_id, "--from", today.isoformat(),
+                   "--to", (today + timedelta(days=1)).isoformat())["markdown"]
+    assert "decision.accept" in standup and "do not establish that tests ran" in standup
     backup = str(root / "backup")
     restored = str(root / "restored")
     call("backup", backup)

@@ -26,6 +26,7 @@ const usage = `Usage: docket [--help]
        docket --workspace DIR jira import PROJECT_ID ISSUE
        docket --workspace DIR jira show|history|refresh DOCKET_ID
        docket --workspace DIR mr draft DOCKET_ID
+       docket --workspace DIR standup DOCKET_ID --from YYYY-MM-DD --to YYYY-MM-DD
        docket --workspace DIR create --project ID --title TITLE
        docket --workspace DIR list --project ID
        docket --workspace DIR show ID
@@ -88,6 +89,21 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var action func(context.Context, *workspace.Store) (any, error)
 	open := workspace.OpenReadOnly
 	switch args := root.Args(); {
+	case len(args) >= 2 && args[0] == "standup":
+		f := flag.NewFlagSet("standup", flag.ContinueOnError)
+		f.SetOutput(stderr)
+		from := f.String("from", "", "inclusive UTC date")
+		to := f.String("to", "", "exclusive UTC date")
+		if f.Parse(args[2:]) != nil || f.NArg() != 0 {
+			break
+		}
+		start, startErr := time.Parse(time.DateOnly, *from)
+		end, endErr := time.Parse(time.DateOnly, *to)
+		if startErr == nil && endErr == nil && start.Before(end) {
+			action = func(ctx context.Context, s *workspace.Store) (any, error) {
+				return draftStandup(ctx, s, args[1], start, end)
+			}
+		}
 	case len(args) == 3 && args[0] == "mr" && args[1] == "draft":
 		action = func(ctx context.Context, s *workspace.Store) (any, error) {
 			return draftReport(ctx, s, args[2])
