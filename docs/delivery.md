@@ -64,6 +64,6 @@ cc spikes/desktop/native/webkit-probe.c -o bin/docket-native-webkit-probe \
 ./bin/docket-native-webkit-probe
 ```
 
-The probe exits after eight seconds or when closed. Look for “Native WebKit loaded” in the window and `native-webkit-load-finished` in the terminal. The Wails probe showed a white window in the logged-in desktop session. The native probe also did not complete a load from the agent terminal; repeat it in the logged-in session before attributing the failure to Wails or WebKitGTK.
+The probe exits after eight seconds or when closed. Look for “Native WebKit loaded” in the window and `native-webkit-load-finished` in the terminal. The Wails probe showed a white window in the logged-in desktop session. The native probe failed to complete a load in both the logged-in desktop and agent sessions, including a 60-second agent run. This reproduces the failure without Wails but does not establish the root cause. The next comparison is Wails's supported GTK3/WebKitGTK 4.1 backend on the same machine, without weakening WebKit sandboxing or changing system graphics settings.
 
 For each stage, record the commands and end-to-end workflows actually exercised, and identify any unchecked acceptance criteria. Data loss, privilege-boundary failures, secret exposure and reports that misstate verification block a release.
