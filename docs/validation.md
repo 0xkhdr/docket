@@ -1,0 +1,17 @@
+# Release validation record
+
+This is a development branch, not a release candidate. Record the exact
+platform, artifact, and workflow for each manual check.
+
+| Check | Current evidence | Required before a release |
+| --- | --- | --- |
+| Offline CLI | `make check-headless` uses independent processes for project, Docket, notes, stale writes, engineering workflow, backup/restore and draft output. | Install the packaged binary into a clean supported environment and repeat. |
+| Graphical interface | GTK4 and GTK3 builds and shared-state service tests pass. Native GTK4/WebKitGTK also fails to finish loading a static page in the Pantheon Wayland desktop session. | Run the desktop walkthrough in a second Ubuntu 24.04 graphical environment or resolve the original runtime issue without weakening sandboxing. |
+| Jira | TLS fixtures cover the read-only adapter. Workspace tests cover deduplication, immutable snapshots, refresh and review. | Confirm Jira deployment; run import and repeat refresh with a real non-sensitive issue and read-only credentials. Verify no external write. |
+| Codex | Codex CLI 0.179.0 invoked the project-scoped `list_dockets` tool over stdio on a synthetic workspace. | Complete an integrated task walkthrough with scoped context and review every requested permission. |
+| Recovery | Product rollback and competing processes are tested; the storage spike tests forced process exits. | Validate packaged recovery and restore on the supported filesystem. Do not treat process-kill testing as power-loss qualification. |
+| Delivery drafts | CLI and renderer tests show deterministic drafts without implying unrecorded verification. | Compare drafts with one real task and a second repository profile; keep unknown results explicit. |
+| Distribution | Development-stage commits are pushed; no public release has been authorized. | Confirm license and distribution policy, run artifact verification, then obtain explicit approval before public release. |
+
+Never use a production credential or confidential issue as a test fixture.
+Do not weaken app or OS sandbox settings to make a release check pass.

@@ -76,3 +76,4 @@ The alternate backend builds with GTK 3.24.41 and WebKitGTK 4.1 version 2.52.6. 
 For each stage, record the commands and end-to-end workflows actually exercised, and identify any unchecked acceptance criteria. Data loss, privilege-boundary failures, secret exposure and reports that misstate verification block a release.
 
 See [engineering workflow delivery sequence](engineering-workflow.md) for the M2 implementation order and approval boundary.
+See [release validation record](validation.md) for manual checks and environment requirements.
