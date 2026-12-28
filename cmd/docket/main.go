@@ -19,6 +19,7 @@ const usage = `Usage: docket [--help]
        docket --workspace DIR create --project ID --title TITLE
        docket --workspace DIR list --project ID
        docket --workspace DIR show ID
+       docket --workspace DIR search QUERY
        docket --workspace DIR document save ID KIND --expected REVISION
        docket --workspace DIR document read ID KIND
 
@@ -45,6 +46,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	var action func(context.Context, *workspace.Store) (any, error)
 	switch args := root.Args(); {
+	case len(args) == 2 && args[0] == "search":
+		action = func(ctx context.Context, s *workspace.Store) (any, error) {
+			return s.Search(ctx, args[1])
+		}
 	case len(args) == 2 && args[0] == "project" && args[1] == "list":
 		action = func(ctx context.Context, s *workspace.Store) (any, error) { return s.ListProjects(ctx) }
 	case len(args) >= 1 && args[0] == "list":

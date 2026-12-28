@@ -27,4 +27,6 @@ printf '# First note\n' | ./bin/docket --workspace ./my-workspace document save 
 
 The same commands support `spec` documents. Use the last read revision for an edit; exit code `4` means the revision has changed and the edit was not applied. `make check-headless` exercises the workflow across CLI processes, including competing saves.
 
+Use `project list`, `list --project PROJECT_ID`, and `search 'query'` with the same workspace flag. Search checks titles and current documents for case-insensitive literal matches; it scans local content without an index.
+
 The shared desktop workflow is not yet available. This is not a release.

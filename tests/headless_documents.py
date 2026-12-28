@@ -39,12 +39,22 @@ def check(binary, root):
         "body": body,
     }
     assert call("document", "read", *note) == first
+    assert call("search", "CAFÉ") == [
+        {"docket_id": docket["id"], "title": docket["title"], "kind": "note"}
+    ]
+    assert call("search", "offline note") == [
+        {"docket_id": docket["id"], "title": docket["title"]}
+    ]
     call("document", "save", *note, "--expected", "0", body=b"stale edit\n", code=4)
     assert call("document", "read", *note) == first
     second = call("document", "save", *note, "--expected", "1", body=b"Revision two\n")
     assert second["revision"] == 2 and second["body"] == "Revision two\n"
     assert call("document", "read", *note) == second
+    assert call("search", "CAFÉ") == []
     call("document", "read", docket["id"], "spec", code=3)
+    call("document", "save", *note, "--expected", "2", body=b"\xff", code=2)
+    call("document", "save", *note, "--expected", "2", body=b"x" * ((1 << 20) + 1), code=2)
+    assert call("document", "read", *note) == second
 
     def write_contender(number):
         body = f"Contender {number}\n"
