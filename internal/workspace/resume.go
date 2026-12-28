@@ -1,6 +1,9 @@
 package workspace
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 type Activity struct {
 	Sequence   int64  `json:"sequence"`
@@ -44,6 +47,7 @@ type NextAction struct {
 }
 
 type ResumeSummary struct {
+	GitLink           *GitLink      `json:"git_link,omitempty"`
 	Docket            Docket        `json:"docket"`
 	OpenQuestions     []Question    `json:"open_questions"`
 	BlockedSteps      []PlanStep    `json:"blocked_steps"`
@@ -64,6 +68,12 @@ func (s *Store) Resume(ctx context.Context, docketID string) (ResumeSummary, err
 	r := ResumeSummary{
 		Docket: d, OpenQuestions: []Question{}, BlockedSteps: []PlanStep{},
 		RemainingSteps: []PlanStep{}, NeedsVerification: []Requirement{}, AcceptedDecisions: []Decision{},
+	}
+	link, err := s.GetGitLink(ctx, d.ProjectID, docketID)
+	if err == nil {
+		r.GitLink = &link
+	} else if !errors.Is(err, ErrNotFound) {
+		return ResumeSummary{}, err
 	}
 	questions, err := s.ListQuestions(ctx, docketID)
 	if err != nil {

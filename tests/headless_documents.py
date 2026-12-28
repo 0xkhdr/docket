@@ -44,6 +44,7 @@ def check(binary, root):
     assert link["worktree"] == str(repo.resolve())
     assert call("branch", "show", linked["id"]) == link
     assert call("branch", "link", linked["id"]) == link
+    assert call("resume", linked["id"])["git_link"] == link
     call("git", "status", "missing", code=3)
     project = call("project", "add", "--path", str(root))
     assert call("project", "list") == [project, git_project]
