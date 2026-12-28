@@ -15,4 +15,6 @@ The [product specification](Docket%20-%20Product%20Specification%20and%20Impleme
 
 Ubuntu 24.04 is the first validation candidate, not a support claim. Confirm the first MCP client before M0 exit, the Jira deployment before M4, and licensing and distribution before release. Hosting metadata must not block local Git or report drafts. Jira write access and automatic publication are out of MVP scope.
 
+The Git fixture in `internal/git` exercises Git 2.43.0 on Ubuntu 24.04: NUL-delimited status and worktree output preserve spaces, non-ASCII characters and embedded newlines. It covers a dirty main branch and a detached linked worktree. This validates the output format, not a production Git adapter.
+
 For each stage, record the commands and end-to-end workflows actually exercised, and identify any unchecked acceptance criteria. Data loss, privilege-boundary failures, secret exposure and reports that misstate verification block a release.
