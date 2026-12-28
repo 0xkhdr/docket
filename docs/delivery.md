@@ -55,4 +55,15 @@ mkdir -p bin
 
 Look for “Embedded page loaded.” in the window and `docket-webview-load-finished` in the terminal. Close the window normally. The probe does not use workspace data. This spike is a separate Go module so the headless build still requires no desktop dependencies.
 
+If the Wails window is white, compare with a native WebKitGTK probe in the same graphical terminal. This removes Wails from the page-load path without changing graphics settings or disabling sandboxing:
+
+```sh
+mkdir -p bin
+cc spikes/desktop/native/webkit-probe.c -o bin/docket-native-webkit-probe \
+  $(pkg-config --cflags --libs gtk4 webkitgtk-6.0)
+./bin/docket-native-webkit-probe
+```
+
+The probe exits after eight seconds or when closed. Look for “Native WebKit loaded” in the window and `native-webkit-load-finished` in the terminal. The Wails probe showed a white window in the logged-in desktop session. The native probe also did not complete a load from the agent terminal; repeat it in the logged-in session before attributing the failure to Wails or WebKitGTK.
+
 For each stage, record the commands and end-to-end workflows actually exercised, and identify any unchecked acceptance criteria. Data loss, privilege-boundary failures, secret exposure and reports that misstate verification block a release.
