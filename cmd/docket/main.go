@@ -15,7 +15,9 @@ import (
 
 const usage = `Usage: docket [--help]
        docket --workspace DIR project add --path DIR
+       docket --workspace DIR project list
        docket --workspace DIR create --project ID --title TITLE
+       docket --workspace DIR list --project ID
        docket --workspace DIR show ID
        docket --workspace DIR document save ID KIND --expected REVISION
        docket --workspace DIR document read ID KIND
@@ -43,6 +45,15 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	var action func(context.Context, *workspace.Store) (any, error)
 	switch args := root.Args(); {
+	case len(args) == 2 && args[0] == "project" && args[1] == "list":
+		action = func(ctx context.Context, s *workspace.Store) (any, error) { return s.ListProjects(ctx) }
+	case len(args) >= 1 && args[0] == "list":
+		f := flag.NewFlagSet("list", flag.ContinueOnError)
+		f.SetOutput(stderr)
+		project := f.String("project", "", "project ID")
+		if f.Parse(args[1:]) == nil && f.NArg() == 0 && *project != "" {
+			action = func(ctx context.Context, s *workspace.Store) (any, error) { return s.ListDockets(ctx, *project) }
+		}
 	case len(args) >= 2 && args[0] == "project" && args[1] == "add":
 		f := flag.NewFlagSet("project add", flag.ContinueOnError)
 		f.SetOutput(stderr)

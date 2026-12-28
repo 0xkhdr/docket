@@ -23,7 +23,10 @@ def check(binary, root):
         return json.loads(result.stdout)
 
     project = call("project", "add", "--path", str(root))
+    assert call("project", "list") == [project]
+    assert call("list", "--project", project["id"]) == []
     docket = call("create", "--project", project["id"], "--title", "Offline note")
+    assert call("list", "--project", project["id"]) == [docket]
     assert call("show", docket["id"]) == docket
 
     note = (docket["id"], "note")
