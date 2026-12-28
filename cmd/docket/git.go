@@ -2,11 +2,39 @@ package main
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/0xkhdr/docket/internal/framework"
 	localgit "github.com/0xkhdr/docket/internal/git"
 	"github.com/0xkhdr/docket/internal/workspace"
 )
+
+func attachCurrentBranch(ctx context.Context, s *workspace.Store, docketID string) (workspace.GitLink, error) {
+	d, err := s.Show(ctx, docketID)
+	if err != nil {
+		return workspace.GitLink{}, err
+	}
+	p, err := s.Project(ctx, d.ProjectID)
+	if err != nil {
+		return workspace.GitLink{}, err
+	}
+	o, err := localgit.Observe(ctx, p.Path)
+	if err != nil {
+		return workspace.GitLink{}, err
+	}
+	if o.Detached {
+		return workspace.GitLink{}, fmt.Errorf("%w: cannot link a detached HEAD as a branch", workspace.ErrInvalid)
+	}
+	return s.AttachGit(ctx, d.ProjectID, d.ID, workspace.GitObservation{Branch: o.Branch, Worktree: o.Root})
+}
+
+func linkedBranch(ctx context.Context, s *workspace.Store, docketID string) (workspace.GitLink, error) {
+	d, err := s.Show(ctx, docketID)
+	if err != nil {
+		return workspace.GitLink{}, err
+	}
+	return s.GetGitLink(ctx, d.ProjectID, d.ID)
+}
 
 type categorizedChange struct {
 	localgit.Change

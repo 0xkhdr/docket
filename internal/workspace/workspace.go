@@ -25,7 +25,7 @@ var (
 const (
 	databaseName  = "docket.sqlite"
 	applicationID = 0x444f434b // DOCK
-	schemaVersion = 4
+	schemaVersion = 5
 )
 
 type Project struct {
@@ -211,6 +211,12 @@ func (s *Store) migrate(ctx context.Context) error {
 			return err
 		}
 		version = 4
+	}
+	if version == 4 {
+		if _, err := tx.ExecContext(ctx, gitLinkSchema+"PRAGMA user_version = 5;"); err != nil {
+			return err
+		}
+		version = 5
 	}
 	if version != schemaVersion {
 		return fmt.Errorf("unsupported schema version %d", version)

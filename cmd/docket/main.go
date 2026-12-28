@@ -17,6 +17,8 @@ const usage = `Usage: docket [--help]
        docket --workspace DIR project add --path DIR
        docket --workspace DIR project list
        docket --workspace DIR git status PROJECT_ID
+       docket --workspace DIR branch link DOCKET_ID
+       docket --workspace DIR branch show DOCKET_ID
        docket --workspace DIR create --project ID --title TITLE
        docket --workspace DIR list --project ID
        docket --workspace DIR show ID
@@ -63,6 +65,15 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var action func(context.Context, *workspace.Store) (any, error)
 	open := workspace.OpenReadOnly
 	switch args := root.Args(); {
+	case len(args) == 3 && args[0] == "branch" && args[1] == "link":
+		open = workspace.Open
+		action = func(ctx context.Context, s *workspace.Store) (any, error) {
+			return attachCurrentBranch(ctx, s, args[2])
+		}
+	case len(args) == 3 && args[0] == "branch" && args[1] == "show":
+		action = func(ctx context.Context, s *workspace.Store) (any, error) {
+			return linkedBranch(ctx, s, args[2])
+		}
 	case len(args) == 2 && args[0] == "resume":
 		action = func(ctx context.Context, s *workspace.Store) (any, error) {
 			return s.Resume(ctx, args[1])
