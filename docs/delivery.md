@@ -17,4 +17,6 @@ Ubuntu 24.04 is the first validation candidate, not a support claim. Confirm the
 
 The Git fixture in `internal/git` exercises Git 2.43.0 on Ubuntu 24.04: NUL-delimited status and worktree output preserve spaces, non-ASCII characters and embedded newlines. It covers a dirty main branch and a detached linked worktree. This validates the output format, not a production Git adapter.
 
+The [storage spike](../spikes/storage/README.md) supports using immutable Markdown for bodies, SQLite for revision pointers and metadata, and a bounded cross-process lock for cooperative writes. `make check-storage` reproduces the FTS, contention, and process-kill recovery checks. This does not validate power-loss durability or backup/restore; the spike is not the product workspace format.
+
 For each stage, record the commands and end-to-end workflows actually exercised, and identify any unchecked acceptance criteria. Data loss, privilege-boundary failures, secret exposure and reports that misstate verification block a release.

@@ -16,3 +16,4 @@ jobs:
           cache: false
       - run: make check build
       - run: ./bin/docket --help
+      - run: make check-storage
