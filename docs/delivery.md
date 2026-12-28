@@ -19,4 +19,9 @@ The Git fixture in `internal/git` exercises Git 2.43.0 on Ubuntu 24.04: NUL-deli
 
 The [storage spike](../spikes/storage/README.md) supports using immutable Markdown for bodies, SQLite for revision pointers and metadata, and a bounded cross-process lock for cooperative writes. `make check-storage` reproduces the FTS, contention, and process-kill recovery checks. This does not validate power-loss durability or backup/restore; the spike is not the product workspace format.
 
+## Open M0 compatibility checks
+
+- **Desktop:** Wails v3.0.0 could not compile on the Ubuntu 24.04 host. The default backend lacks `gtk4` and `webkitgtk-6.0` pkg-config metadata; the alternate `gtk3` backend lacks `webkit2gtk-4.1` metadata. Provision the default backend in a suitable desktop environment first, then build and launch a minimal window. Keep the headless build independent either way.
+- **MCP:** A temporary official Go SDK v1.9.1 server built and responded over stdio to `initialize`, `tools/list` and `tools/call` (protocol `2025-06-18`). This manual protocol probe is not a regression test or real-client validation. Use a selected client with a temporary configuration and nonsensitive probe data before finalizing the pin.
+
 For each stage, record the commands and end-to-end workflows actually exercised, and identify any unchecked acceptance criteria. Data loss, privilege-boundary failures, secret exposure and reports that misstate verification block a release.
