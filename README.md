@@ -47,4 +47,7 @@ Wait for success before using a destination. A killed process can leave a partia
 directory. A snapshot includes committed history, not uncommitted recovery files
 or workspace configuration; treat it as private.
 
-The shared desktop workflow is not yet available. This is not a release.
+The [desktop build and walkthrough](cmd/docket-desktop/README.md) use the same
+workspace as the CLI. Both Linux backends build, but the graphical walkthrough
+is still blocked by the WebKit page-load issue on the validation machine.
+This is not a release.

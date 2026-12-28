@@ -1,0 +1,13 @@
+:root { color-scheme: light dark; font: 16px system-ui, sans-serif; }
+body { margin: 1rem; }
+h1, h2 { margin: .6rem 0; }
+p, li { overflow-wrap: anywhere; }
+.layout { display: grid; gap: 1.5rem; grid-template-columns: minmax(15rem, 1fr) minmax(0, 2fr); }
+nav, main { min-width: 0; }
+fieldset { min-width: 0; }
+button, input, textarea { font: inherit; }
+button { margin: .25rem .25rem .25rem 0; max-width: 100%; overflow-wrap: anywhere; }
+input, textarea { box-sizing: border-box; width: 100%; padding: .3rem; }
+textarea { display: block; font-family: monospace; resize: vertical; }
+ul { padding-left: 1.25rem; }
+@media (max-width: 680px) { .layout { grid-template-columns: 1fr; } }

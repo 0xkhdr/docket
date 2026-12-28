@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Docket</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <h1>Docket</h1>
+  <p>Workspace: <span id="workspace">Connecting…</span></p>
+  <p id="status" role="status" aria-live="polite">Waiting for the desktop runtime…</p>
+  <fieldset id="controls" disabled>
+    <legend>Local workspace</legend>
+    <div class="layout">
+      <nav aria-label="Workspace navigation">
+        <h2>Projects</h2>
+        <form id="add-project">
+          <label>Existing directory <input id="path" required></label>
+          <button>Add project</button>
+        </form>
+        <button id="refresh" type="button">Refresh projects</button>
+        <ul id="projects"></ul>
+        <h2>Dockets</h2>
+        <p id="project">Select a project above.</p>
+        <form id="create-docket" hidden>
+          <label>Title <input id="title" required></label>
+          <button>Create Docket</button>
+        </form>
+        <ul id="dockets"></ul>
+      </nav>
+      <main>
+        <h2>Document</h2>
+        <p id="document">Open a note or spec from a Docket.</p>
+        <div id="editor" hidden>
+          <label for="body">Markdown source (plain text)</label>
+          <textarea id="body" rows="12" spellcheck="false"></textarea>
+          <button id="save" type="button">Save</button>
+          <button id="reload" type="button">Reload saved revision</button>
+          <button id="discard" type="button">Discard unsaved changes</button>
+        </div>
+        <h2>Workspace search</h2>
+        <form id="search">
+          <label>Title or document text <input id="query" required></label>
+          <button>Search</button>
+        </form>
+        <ul id="results"></ul>
+      </main>
+    </div>
+  </fieldset>
+</body>
+</html>
