@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/0xkhdr/docket/internal/integrations/jira"
@@ -12,6 +13,20 @@ import (
 )
 
 func jiraCommand(args []string) (action func(context.Context, *workspace.Store) (any, error), write bool) {
+	if len(args) == 4 && args[0] == "diff" {
+		from, fromErr := strconv.ParseInt(args[2], 10, 64)
+		to, toErr := strconv.ParseInt(args[3], 10, 64)
+		if fromErr == nil && toErr == nil && from > 0 && to > 0 {
+			return func(ctx context.Context, s *workspace.Store) (any, error) {
+				return s.DiffJiraSnapshots(ctx, args[1], from, to)
+			}, false
+		}
+	}
+	if len(args) == 3 && args[0] == "draft" {
+		return func(ctx context.Context, s *workspace.Store) (any, error) {
+			return s.DraftJiraUpdate(ctx, args[1], args[2])
+		}, false
+	}
 	if len(args) == 2 && args[0] == "history" {
 		return func(ctx context.Context, s *workspace.Store) (any, error) {
 			return s.ListJiraSnapshots(ctx, args[1])

@@ -25,6 +25,8 @@ const usage = `Usage: docket [--help]
        docket --workspace DIR jira search JQL
        docket --workspace DIR jira import PROJECT_ID ISSUE
        docket --workspace DIR jira show|history|refresh DOCKET_ID
+       docket --workspace DIR jira diff DOCKET_ID FROM_REVISION TO_REVISION
+       docket --workspace DIR jira draft DOCKET_ID SUMMARY
        docket --workspace DIR mr draft DOCKET_ID
        docket --workspace DIR standup DOCKET_ID --from YYYY-MM-DD --to YYYY-MM-DD
        docket --workspace DIR create --project ID --title TITLE

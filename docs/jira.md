@@ -18,13 +18,16 @@ With an existing local workspace and project:
 ./bin/docket --workspace ./my-workspace jira show DOCKET_ID
 ./bin/docket --workspace ./my-workspace jira refresh DOCKET_ID
 ./bin/docket --workspace ./my-workspace jira history DOCKET_ID
+./bin/docket --workspace ./my-workspace jira diff DOCKET_ID 1 2
+./bin/docket --workspace ./my-workspace jira draft DOCKET_ID 'Local progress summary'
 ```
 
 Repeated imports deduplicate by local project, Jira origin, and stable issue
 ID. Refresh requires the originally imported origin and fetches by stable ID.
 Changed source fields are retained in separate snapshots and flagged for review.
 Refresh does not overwrite local Markdown or the Docket title. Local `show` and
-`history` require no Jira credentials or network access.
+`history`, `diff`, and `draft` require no Jira credentials or network access.
+The draft is plain text for manual review and copying; Docket does not post it.
 
 The client is tested on local TLS fixtures. A live walkthrough, custom fields,
-snapshot review UI, and a local external-update proposal are still pending.
+and a graphical snapshot review remain pending.
