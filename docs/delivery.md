@@ -21,7 +21,7 @@ The [storage spike](../spikes/storage/README.md) supports using immutable Markdo
 
 ## Open M0 compatibility checks
 
-- **Desktop:** Wails v3.0.0 could not compile on the Ubuntu 24.04 host. The default backend lacks `gtk4` and `webkitgtk-6.0` pkg-config metadata; the alternate `gtk3` backend lacks `webkit2gtk-4.1` metadata. Provision the default backend in a suitable desktop environment first, then build and launch a minimal window. Keep the headless build independent either way.
+- **Desktop:** Wails v3.0.0 compiles on the Ubuntu 24.04 host with GTK 4.14.5 and WebKitGTK 2.52.6. Launching from the agent terminal with `GDK_BACKEND=x11` exposed the native window to `xdotool`, but the WebKit load-finished marker was not observed. Run the [desktop probe](#repeat-the-linux-desktop-probe) directly in the logged-in desktop session to distinguish environment limitations from a runtime issue.
 - **MCP:** Codex CLI 0.179.0 successfully discovered and invoked the synthetic `docket_probe` tool over stdio against the official Go SDK v1.9.1. The `item.completed` MCP event contained `structured_content.status: docket-stdio-ok`. This qualifies the M0 tool-call path; it does not validate product resources, prompts, or workspace authorization.
 
 ### Repeat the Codex CLI smoke test
@@ -42,5 +42,17 @@ codex exec --ephemeral --ignore-user-config --ignore-rules --no-subagents \
 ```
 
 Check the completed `mcp_tool_call` JSON event, not just the final answer or exit code. Without the probe-specific approval setting, noninteractive Codex can exit successfully even when it cancels the call for lack of interactive approval. Do not carry this approval setting over to contributor tools.
+
+### Repeat the Linux desktop probe
+
+On Ubuntu 24.04, install `libgtk-4-dev` and `libwebkitgtk-6.0-dev`. From the repository root, in a terminal in the logged-in graphical session:
+
+```sh
+mkdir -p bin
+(cd spikes/desktop && go build -mod=readonly -tags production -o ../../bin/docket-desktop-probe .)
+./bin/docket-desktop-probe
+```
+
+Look for “Embedded page loaded.” in the window and `docket-webview-load-finished` in the terminal. Close the window normally. The probe does not use workspace data. This spike is a separate Go module so the headless build still requires no desktop dependencies.
 
 For each stage, record the commands and end-to-end workflows actually exercised, and identify any unchecked acceptance criteria. Data loss, privilege-boundary failures, secret exposure and reports that misstate verification block a release.
