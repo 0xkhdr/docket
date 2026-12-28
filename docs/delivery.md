@@ -22,6 +22,25 @@ The [storage spike](../spikes/storage/README.md) supports using immutable Markdo
 ## Open M0 compatibility checks
 
 - **Desktop:** Wails v3.0.0 could not compile on the Ubuntu 24.04 host. The default backend lacks `gtk4` and `webkitgtk-6.0` pkg-config metadata; the alternate `gtk3` backend lacks `webkit2gtk-4.1` metadata. Provision the default backend in a suitable desktop environment first, then build and launch a minimal window. Keep the headless build independent either way.
-- **MCP:** A temporary official Go SDK v1.9.1 server built and responded over stdio to `initialize`, `tools/list` and `tools/call` (protocol `2025-06-18`). This manual protocol probe is not a regression test or real-client validation. Use a selected client with a temporary configuration and nonsensitive probe data before finalizing the pin.
+- **MCP:** Codex CLI 0.179.0 successfully discovered and invoked the synthetic `docket_probe` tool over stdio against the official Go SDK v1.9.1. The `item.completed` MCP event contained `structured_content.status: docket-stdio-ok`. This qualifies the M0 tool-call path; it does not validate product resources, prompts, or workspace authorization.
+
+### Repeat the Codex CLI smoke test
+
+Run from the repository root with an authenticated Codex CLI. This starts a model turn with a synthetic prompt and tool response, not workspace content. It uses ephemeral configuration, a read-only sandbox, and grants invocation approval only for the probe server, which exposes one fixed-result tool.
+
+```sh
+go build -o bin/docket-mcp-probe ./cmd/docket-mcp-probe
+probe="$PWD/bin/docket-mcp-probe"
+scratch="$(mktemp -d)"
+codex exec --ephemeral --ignore-user-config --ignore-rules --no-subagents \
+  --sandbox read-only --skip-git-repo-check --cd "$scratch" \
+  -c "mcp_servers.docket_probe.command=\"$probe\"" \
+  -c 'mcp_servers.docket_probe.required=true' \
+  -c 'mcp_servers.docket_probe.enabled_tools=["docket_probe"]' \
+  -c 'mcp_servers.docket_probe.default_tools_approval_mode="approve"' \
+  --json 'Call the docket_probe MCP tool once. Do not use shell or read files. Return its status verbatim.'
+```
+
+Check the completed `mcp_tool_call` JSON event, not just the final answer or exit code. Without the probe-specific approval setting, noninteractive Codex can exit successfully even when it cancels the call for lack of interactive approval. Do not carry this approval setting over to contributor tools.
 
 For each stage, record the commands and end-to-end workflows actually exercised, and identify any unchecked acceptance criteria. Data loss, privilege-boundary failures, secret exposure and reports that misstate verification block a release.
