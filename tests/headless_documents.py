@@ -71,6 +71,15 @@ def check(binary, root):
     saved = json.loads(winner.stdout)
     assert saved["revision"] == 3 and saved["body"] == body
     assert call("document", "read", *note) == saved
+    assert call("document", "recoverable") == []
+    documents = root / "workspace" / "documents"
+    committed = next(documents.rglob("body.md"))
+    interrupted = committed.parent / "staged.md"
+    interrupted.write_text("Uncommitted bytes", encoding="utf-8")
+    assert call("document", "recoverable") == [
+        interrupted.relative_to(root / "workspace").as_posix()
+    ]
+    assert interrupted.read_text(encoding="utf-8") == "Uncommitted bytes"
 
 
 if __name__ == "__main__":

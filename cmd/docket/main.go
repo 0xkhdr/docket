@@ -22,6 +22,7 @@ const usage = `Usage: docket [--help]
        docket --workspace DIR search QUERY
        docket --workspace DIR document save ID KIND --expected REVISION
        docket --workspace DIR document read ID KIND
+       docket --workspace DIR document recoverable
 
 Docket is a local workspace for engineering tasks and context.
 Commands return JSON on success. Document kinds are note and spec.
@@ -46,6 +47,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	var action func(context.Context, *workspace.Store) (any, error)
 	switch args := root.Args(); {
+	case len(args) == 2 && args[0] == "document" && args[1] == "recoverable":
+		action = func(ctx context.Context, s *workspace.Store) (any, error) {
+			paths, err := s.RecoverableDocumentPaths(ctx)
+			if paths == nil {
+				paths = []string{}
+			}
+			return paths, err
+		}
 	case len(args) == 2 && args[0] == "search":
 		action = func(ctx context.Context, s *workspace.Store) (any, error) {
 			return s.Search(ctx, args[1])
