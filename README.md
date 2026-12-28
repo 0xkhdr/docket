@@ -30,5 +30,6 @@ The same commands support `spec` documents. Use the last read revision for an ed
 Use `project list`, `list --project PROJECT_ID`, and `search 'query'` with the same workspace flag. Search checks titles and current documents for case-insensitive literal matches; it scans local content without an index.
 
 `document recoverable` lists workspace-relative Markdown files left by interrupted saves. It never deletes or promotes them. Staged files may be incomplete; inspect them before saving recovered text as a new revision.
+See [local workspace storage](docs/storage.md) for the write, recovery, and authority rules.
 
 The shared desktop workflow is not yet available. This is not a release.
