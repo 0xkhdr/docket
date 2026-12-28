@@ -15,4 +15,12 @@ make check build
 ./bin/docket --help
 ```
 
-The current build is a foundation check, not a usable workspace or release.
+The headless workspace can register a local directory and create and reopen a Docket. Use the JSON `id` returned by each creation command:
+
+```sh
+./bin/docket --workspace ./my-workspace project add --path /path/to/project
+./bin/docket --workspace ./my-workspace create --project PROJECT_ID --title "First Docket"
+./bin/docket --workspace ./my-workspace show DOCKET_ID
+```
+
+Markdown notes and the shared desktop workflow are not yet available. This is not a release.

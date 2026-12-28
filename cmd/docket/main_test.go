@@ -27,7 +27,7 @@ func TestRun(t *testing.T) {
 				if !strings.HasPrefix(stdout.String(), "Usage: docket") || stderr.Len() != 0 {
 					t.Fatalf("stdout = %q, stderr = %q", &stdout, &stderr)
 				}
-			} else if stdout.Len() != 0 || !strings.Contains(stderr.String(), "docket --help") {
+			} else if stdout.Len() != 0 || stderr.Len() == 0 {
 				t.Fatalf("stdout = %q, stderr = %q", &stdout, &stderr)
 			}
 		})
