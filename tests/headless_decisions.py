@@ -1,0 +1,63 @@
+"""Exercise the local decision workflow, including an actual terminal approval."""
+
+import json
+import os
+from pathlib import Path
+import pty
+import subprocess
+import sys
+import tempfile
+
+
+def check(binary, root):
+    prefix = [binary, "--workspace", str(root / "workspace")]
+
+    def call(*args, code=0):
+        result = subprocess.run(prefix + list(args), input=b"", capture_output=True, timeout=15)
+        assert result.returncode == code, (args, result)
+        if code:
+            assert not result.stdout and result.stderr, result
+            return None
+        return json.loads(result.stdout)
+
+    project = call("project", "add", "--path", str(root))
+    docket = call("create", "--project", project["id"], "--title", "Review storage")
+    proposal = call("decision", "propose", docket["id"], "--text", "Choose A", "--rationale", "Initial option")
+    did = proposal["id"]
+    assert call("decision", "list", docket["id"]) == [proposal]
+    revised = call("decision", "revise", did, "--expected", "1", "--text", "Choose B", "--rationale", "Reviewed alternative")
+    assert revised["version"] == 2
+    call("decision", "accept", did, "--expected", "2", code=2)
+    assert call("decision", "show", did) == revised
+
+    master, terminal = pty.openpty()
+    try:
+        with subprocess.Popen(
+            prefix + ["decision", "accept", did, "--expected", "2"],
+            stdin=terminal, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        ) as proc:
+            os.write(master, f"accept {did} {revised['revision']}\n".encode())
+            stdout, stderr = proc.communicate(timeout=15)
+            assert proc.returncode == 0, (stdout, stderr)
+        accepted = json.loads(stdout)
+    finally:
+        os.close(terminal)
+        os.close(master)
+    assert accepted["accepted_revision"] == revised["revision"]
+    assert accepted["accepted_by"] == "local-human:cli"
+    call("decision", "revise", did, "--expected", str(accepted["version"]), "--text", "Overwrite", "--rationale", "Not allowed", code=4)
+    assert call("decision", "show", did) == accepted
+    backup = str(root / "backup")
+    restored = str(root / "restored")
+    call("backup", backup)
+    call("backup", backup, code=1)
+    subprocess.run([binary, "--workspace", restored, "restore", backup], check=True,
+                   capture_output=True, timeout=15)
+    assert json.loads(subprocess.check_output(
+        [binary, "--workspace", restored, "decision", "show", did], timeout=15
+    )) == accepted
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="docket-decisions-") as directory:
+        check(str(Path(sys.argv[1]).resolve(strict=True)), Path(directory))

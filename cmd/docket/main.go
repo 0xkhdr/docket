@@ -23,6 +23,13 @@ const usage = `Usage: docket [--help]
        docket --workspace DIR document save ID KIND --expected REVISION
        docket --workspace DIR document read ID KIND
        docket --workspace DIR document recoverable
+       docket --workspace DIR backup DESTINATION
+       docket --workspace DIR restore BACKUP_DIR
+       docket --workspace DIR decision propose DOCKET_ID --text TEXT --rationale TEXT
+       docket --workspace DIR decision list DOCKET_ID
+       docket --workspace DIR decision show DECISION_ID
+       docket --workspace DIR decision revise DECISION_ID --expected VERSION --text TEXT --rationale TEXT
+       docket --workspace DIR decision accept DECISION_ID --expected VERSION
 
 Docket is a local workspace for engineering tasks and context.
 Commands return JSON on success. Document kinds are note and spec.
@@ -48,6 +55,22 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var action func(context.Context, *workspace.Store) (any, error)
 	open := workspace.OpenReadOnly
 	switch args := root.Args(); {
+	case len(args) == 2 && args[0] == "backup":
+		open = workspace.Open
+		action = func(ctx context.Context, s *workspace.Store) (any, error) {
+			return map[string]string{"destination": args[1]}, s.Backup(ctx, args[1])
+		}
+	case len(args) == 2 && args[0] == "restore":
+		open = nil
+		action = func(ctx context.Context, _ *workspace.Store) (any, error) {
+			return map[string]string{"destination": *dir}, workspace.Restore(ctx, args[1], *dir)
+		}
+	case len(args) >= 1 && args[0] == "decision":
+		var write bool
+		action, write = decisionCommand(args[1:], stdin, stderr)
+		if write {
+			open = workspace.Open
+		}
 	case len(args) == 2 && args[0] == "document" && args[1] == "recoverable":
 		open = workspace.Open
 		action = func(ctx context.Context, s *workspace.Store) (any, error) {
@@ -122,9 +145,15 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	s, err := open(ctx, *dir)
+	var s *workspace.Store
+	var err error
+	if open != nil {
+		s, err = open(ctx, *dir)
+		if err == nil {
+			defer s.Close()
+		}
+	}
 	if err == nil {
-		defer s.Close()
 		var result any
 		result, err = action(ctx, s)
 		if err == nil {
@@ -140,7 +169,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 2
 	case errors.Is(err, workspace.ErrNotFound):
 		return 3
-	case errors.Is(err, workspace.ErrConflict):
+	case errors.Is(err, workspace.ErrConflict), errors.Is(err, workspace.ErrDecisionConflict), errors.Is(err, workspace.ErrDecisionAccepted):
 		return 4
 	default:
 		return 1

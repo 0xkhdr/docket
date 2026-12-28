@@ -61,7 +61,7 @@ PRAGMA user_version = 1;`)
 		t.Fatal(err)
 	}
 	var version, count int
-	if err := s.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 2 {
+	if err := s.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != schemaVersion {
 		t.Fatalf("version = %d, %v", version, err)
 	}
 	if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM activity").Scan(&count); err != nil || count != 2 {

@@ -32,4 +32,19 @@ Use `project list`, `list --project PROJECT_ID`, and `search 'query'` with the s
 `document recoverable` lists workspace-relative Markdown files left by interrupted saves. It never deletes or promotes them. Staged files may be incomplete; inspect them before saving recovered text as a new revision.
 See [local workspace storage](docs/storage.md) for the write, recovery, and authority rules.
 
+Propose and revise decisions with `decision propose` and `decision revise`. Use
+`decision show` to get the current version and `decision accept` with that version
+from an interactive terminal. The confirmation names the exact revision; accepted
+content cannot be revised.
+
+```sh
+./bin/docket --workspace ./my-workspace backup ./workspace-backup
+./bin/docket --workspace ./restored-workspace restore ./workspace-backup
+```
+
+Backup and restore require a new destination directory and never overwrite one.
+Wait for success before using a destination. A killed process can leave a partial
+directory. A snapshot includes committed history, not uncommitted recovery files
+or workspace configuration; treat it as private.
+
 The shared desktop workflow is not yet available. This is not a release.

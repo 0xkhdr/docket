@@ -25,7 +25,7 @@ var (
 const (
 	databaseName  = "docket.sqlite"
 	applicationID = 0x444f434b // DOCK
-	schemaVersion = 2
+	schemaVersion = 3
 )
 
 type Project struct {
@@ -135,7 +135,7 @@ func (s *Store) validateReadOnly(ctx context.Context) error {
 	switch {
 	case identity == applicationID && version == schemaVersion:
 		return nil
-	case identity == applicationID && version == 1:
+	case identity == applicationID && (version == 1 || version == 2):
 	case identity == 0 && version == 1:
 		if err := validateLegacySchema(ctx, tx); err != nil {
 			return err
@@ -194,9 +194,25 @@ func (s *Store) migrate(ctx context.Context) error {
 		}
 		version = 1
 	}
-	switch version {
-	case 1:
-		if _, err := tx.ExecContext(ctx, `
+	if version == 1 {
+		if _, err := tx.ExecContext(ctx, documentSchema+"PRAGMA user_version = 2;"); err != nil {
+			return err
+		}
+		version = 2
+	}
+	if version == 2 {
+		if _, err := tx.ExecContext(ctx, decisionSchema+"PRAGMA user_version = 3;"); err != nil {
+			return err
+		}
+		version = 3
+	}
+	if version != schemaVersion {
+		return fmt.Errorf("unsupported schema version %d", version)
+	}
+	return tx.Commit()
+}
+
+const documentSchema = `
 CREATE TABLE document_revisions (
     docket_id TEXT NOT NULL REFERENCES dockets(id),
     kind TEXT NOT NULL CHECK (kind IN ('note', 'spec')),
@@ -212,15 +228,36 @@ CREATE TABLE documents (
     PRIMARY KEY (docket_id, kind),
     FOREIGN KEY (docket_id, kind, revision) REFERENCES document_revisions(docket_id, kind, revision)
 ) STRICT;
-PRAGMA user_version = 2;`); err != nil {
-			return err
-		}
-	case schemaVersion:
-	default:
-		return fmt.Errorf("unsupported schema version %d", version)
-	}
-	return tx.Commit()
-}
+`
+
+const decisionSchema = `
+CREATE TABLE decisions (
+    id TEXT PRIMARY KEY NOT NULL,
+    docket_id TEXT NOT NULL REFERENCES dockets(id),
+    current_revision INTEGER NOT NULL CHECK (current_revision > 0),
+    accepted_revision INTEGER,
+    accepted_by TEXT,
+    CHECK ((accepted_revision IS NULL) = (accepted_by IS NULL)),
+    CHECK (accepted_revision IS NULL OR accepted_revision = current_revision),
+    FOREIGN KEY (id, current_revision) REFERENCES decision_revisions(decision_id, revision)
+        DEFERRABLE INITIALLY DEFERRED
+) STRICT;
+CREATE INDEX decisions_by_docket ON decisions(docket_id, id);
+CREATE TABLE decision_revisions (
+    decision_id TEXT NOT NULL REFERENCES decisions(id),
+    revision INTEGER NOT NULL CHECK (revision > 0),
+    text TEXT NOT NULL,
+    rationale TEXT NOT NULL,
+    PRIMARY KEY (decision_id, revision)
+) STRICT;
+CREATE TRIGGER decision_revision_no_update BEFORE UPDATE ON decision_revisions
+BEGIN SELECT RAISE(ABORT, 'decision revisions are immutable'); END;
+CREATE TRIGGER decision_revision_no_delete BEFORE DELETE ON decision_revisions
+BEGIN SELECT RAISE(ABORT, 'decision revisions are immutable'); END;
+CREATE TRIGGER accepted_decision_no_update BEFORE UPDATE ON decisions
+WHEN OLD.accepted_revision IS NOT NULL
+BEGIN SELECT RAISE(ABORT, 'accepted decisions are immutable'); END;
+`
 
 const legacySchema = `CREATE TABLE projects (id TEXT PRIMARY KEY NOT NULL, path TEXT NOT NULL UNIQUE) STRICT;
 CREATE TABLE dockets (
