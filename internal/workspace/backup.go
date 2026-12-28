@@ -166,7 +166,9 @@ func copySnapshotDocuments(ctx context.Context, source, dst string) error {
 	if err != nil {
 		return err
 	}
-	if identity != applicationID || version != schemaVersion {
+	// v3 introduced this snapshot format. Older supported snapshots remain
+	// restorable without mutating their source; writable Open migrates the copy.
+	if identity != applicationID || version < 3 || version > schemaVersion {
 		return fmt.Errorf("%w: unsupported snapshot database (application %x, schema %d)", ErrIntegrity, identity, version)
 	}
 	var check string
@@ -205,7 +207,11 @@ func copySnapshotDocuments(ctx context.Context, source, dst string) error {
 		local, err := filepath.Localize(path)
 		key := sha256.Sum256([]byte(docketID))
 		prefix := fmt.Sprintf("r%06d-", revision)
-		if err != nil || !managedDocumentKey(docketID, kind) || revision <= 0 ||
+		validKey := managedDocumentKey(docketID, kind)
+		if version == 3 {
+			validKey = validateDocumentKey(docketID, kind) == nil
+		}
+		if err != nil || !validKey || revision <= 0 ||
 			len(parts) != 6 || parts[0] != "documents" || parts[1] != "dockets" ||
 			parts[2] != hex.EncodeToString(key[:]) || parts[3] != kind ||
 			!strings.HasPrefix(parts[4], prefix) || len(parts[4]) == len(prefix) ||

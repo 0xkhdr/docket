@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -209,6 +210,45 @@ func TestRecordBackupAndPublicDocumentBoundary(t *testing.T) {
 	if got != q {
 		t.Fatalf("restored question = %+v, want %+v", got, q)
 	}
+}
+
+func TestRecordMigrationOfV3Snapshot(t *testing.T) {
+	ctx := t.Context()
+	root := t.TempDir()
+	databaseFixture(t, filepath.Join(root, databaseName), legacySchema+documentSchema+decisionSchema+fmt.Sprintf(`
+PRAGMA application_id = %d;
+PRAGMA user_version = 3;
+INSERT INTO projects VALUES ('p', '/project');
+INSERT INTO dockets VALUES ('d', 'p', 'Existing docket');
+`, applicationID))
+	v3, err := openDatabase(root, "rw")
+	mustRecord(t, err)
+	defer v3.Close()
+	before, err := v3.SaveDocument(ctx, "d", "spec", 0, "# Existing body")
+	mustRecord(t, err)
+
+	base := t.TempDir()
+	backup, restored := filepath.Join(base, "backup"), filepath.Join(base, "restored")
+	mustRecord(t, v3.Backup(ctx, backup))
+	mustRecord(t, Restore(ctx, backup, restored))
+	reader, err := OpenReadOnly(ctx, restored)
+	if err == nil {
+		reader.Close()
+		t.Fatal("read-only open accepted a workspace that requires migration")
+	}
+	if !strings.Contains(err.Error(), "requires migration") {
+		t.Fatal(err)
+	}
+	migrated := openDocumentStore(t, restored)
+	got, err := migrated.ReadDocument(ctx, "d", "spec")
+	mustRecord(t, err)
+	if got != before {
+		t.Fatalf("migrated spec = %+v, want %+v", got, before)
+	}
+	_, err = migrated.CreateRequirement(ctx, "d", "Keep the scope", "Original v3 specification", RecordSource{
+		Kind: "document", DocumentKind: "spec", DocumentRevision: before.Revision,
+	})
+	mustRecord(t, err)
 }
 
 func TestRecordConcurrentWriters(t *testing.T) {
