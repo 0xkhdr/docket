@@ -67,6 +67,10 @@ def check(binary, root):
     call("decision", "revise", did, "--expected", str(accepted["version"]), "--text", "Overwrite", "--rationale", "Not allowed", code=4)
     assert call("decision", "show", did) == accepted
     assert call("resume", docket_id)["accepted_decisions"] == [accepted]
+    draft = call("mr", "draft", docket_id)["markdown"]
+    assert "Choose B" in draft and "Preserve notes" in draft
+    assert "unknown" in draft.lower()
+    assert draft == call("mr", "draft", docket_id)["markdown"]
     backup = str(root / "backup")
     restored = str(root / "restored")
     call("backup", backup)

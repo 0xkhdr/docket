@@ -22,6 +22,10 @@ const usage = `Usage: docket [--help]
        docket --workspace DIR branch link DOCKET_ID
        docket --workspace DIR branch show DOCKET_ID
        docket --workspace DIR mcp serve --project ID
+       docket --workspace DIR jira search JQL
+       docket --workspace DIR jira import PROJECT_ID ISSUE
+       docket --workspace DIR jira show|history|refresh DOCKET_ID
+       docket --workspace DIR mr draft DOCKET_ID
        docket --workspace DIR create --project ID --title TITLE
        docket --workspace DIR list --project ID
        docket --workspace DIR show ID
@@ -84,6 +88,18 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var action func(context.Context, *workspace.Store) (any, error)
 	open := workspace.OpenReadOnly
 	switch args := root.Args(); {
+	case len(args) == 3 && args[0] == "mr" && args[1] == "draft":
+		action = func(ctx context.Context, s *workspace.Store) (any, error) {
+			return draftReport(ctx, s, args[2])
+		}
+	case len(args) >= 1 && args[0] == "jira":
+		var write bool
+		action, write = jiraCommand(args[1:])
+		if write {
+			open = workspace.Open
+		} else if len(args) == 3 && args[1] == "search" {
+			open = nil
+		}
 	case len(args) == 3 && args[0] == "branch" && args[1] == "link":
 		open = workspace.Open
 		action = func(ctx context.Context, s *workspace.Store) (any, error) {
@@ -199,7 +215,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "docket: invalid arguments; see docket --help")
 		return 2
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	var s *workspace.Store
 	var err error
@@ -226,7 +242,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	case errors.Is(err, workspace.ErrNotFound):
 		return 3
 	case errors.Is(err, workspace.ErrConflict), errors.Is(err, workspace.ErrDecisionConflict),
-		errors.Is(err, workspace.ErrDecisionAccepted), errors.Is(err, workspace.ErrRecordConflict):
+		errors.Is(err, workspace.ErrDecisionAccepted), errors.Is(err, workspace.ErrRecordConflict),
+		errors.Is(err, workspace.ErrJiraStale):
 		return 4
 	default:
 		return 1

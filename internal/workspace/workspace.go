@@ -25,7 +25,7 @@ var (
 const (
 	databaseName  = "docket.sqlite"
 	applicationID = 0x444f434b // DOCK
-	schemaVersion = 5
+	schemaVersion = 6
 )
 
 type Project struct {
@@ -217,6 +217,12 @@ func (s *Store) migrate(ctx context.Context) error {
 			return err
 		}
 		version = 5
+	}
+	if version == 5 {
+		if _, err := tx.ExecContext(ctx, jiraImportSchema+"PRAGMA user_version = 6;"); err != nil {
+			return err
+		}
+		version = 6
 	}
 	if version != schemaVersion {
 		return fmt.Errorf("unsupported schema version %d", version)
