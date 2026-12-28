@@ -205,7 +205,7 @@ func copySnapshotDocuments(ctx context.Context, source, dst string) error {
 		local, err := filepath.Localize(path)
 		key := sha256.Sum256([]byte(docketID))
 		prefix := fmt.Sprintf("r%06d-", revision)
-		if err != nil || validateDocumentKey(docketID, kind) != nil || revision <= 0 ||
+		if err != nil || !managedDocumentKey(docketID, kind) || revision <= 0 ||
 			len(parts) != 6 || parts[0] != "documents" || parts[1] != "dockets" ||
 			parts[2] != hex.EncodeToString(key[:]) || parts[3] != kind ||
 			!strings.HasPrefix(parts[4], prefix) || len(parts[4]) == len(prefix) ||

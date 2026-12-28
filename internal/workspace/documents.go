@@ -35,6 +35,12 @@ func validateDocumentKey(docketID, kind string) error {
 	return nil
 }
 
+// managedDocumentKey also recognizes record-owned Markdown. Public document
+// operations deliberately retain the narrower note/spec boundary.
+func managedDocumentKey(docketID, kind string) bool {
+	return validateDocumentKey(docketID, kind) == nil || docketID != "" && validRecordDocumentKind(kind)
+}
+
 // SaveDocument creates a revision when expected matches the current revision.
 // Pass zero to create a document that does not yet exist.
 func (s *Store) SaveDocument(ctx context.Context, docketID, kind string, expected int, body string) (Document, error) {
@@ -66,28 +72,32 @@ WHERE dockets.id = ?`, kind, docketID).Scan(&current)
 				return false, err
 			}
 		}
-		if err := ctx.Err(); err != nil {
-			return false, err
-		}
 		d.Revision = current + 1
-		path, err := s.publishDocument(d)
-		if err != nil {
-			return false, fmt.Errorf("publish document: %w", err)
-		}
-		hash := sha256.Sum256([]byte(body))
-		if _, err := tx.ExecContext(ctx, `INSERT INTO document_revisions
-(docket_id, kind, revision, path, sha256) VALUES (?, ?, ?, ?, ?)`,
-			docketID, kind, d.Revision, path, hash[:]); err != nil {
-			return false, err
-		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO documents (docket_id, kind, revision) VALUES (?, ?, ?)
-ON CONFLICT (docket_id, kind) DO UPDATE SET revision = excluded.revision`, docketID, kind, d.Revision)
-		return true, err
+		return true, s.commitDocumentRevision(ctx, tx, d)
 	})
 	if err != nil {
 		return Document{}, err
 	}
 	return d, nil
+}
+
+func (s *Store) commitDocumentRevision(ctx context.Context, tx *sql.Tx, d Document) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	path, err := s.publishDocument(d)
+	if err != nil {
+		return fmt.Errorf("publish document: %w", err)
+	}
+	hash := sha256.Sum256([]byte(d.Body))
+	if _, err := tx.ExecContext(ctx, `INSERT INTO document_revisions
+(docket_id, kind, revision, path, sha256) VALUES (?, ?, ?, ?, ?)`,
+		d.DocketID, d.Kind, d.Revision, path, hash[:]); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO documents (docket_id, kind, revision) VALUES (?, ?, ?)
+ON CONFLICT (docket_id, kind) DO UPDATE SET revision = excluded.revision`, d.DocketID, d.Kind, d.Revision)
+	return err
 }
 
 const stagedMarkdown = "staged.md"
@@ -159,25 +169,29 @@ WHERE documents.docket_id = ? AND documents.kind = ?`, docketID, kind).Scan(&d.R
 	if err != nil {
 		return Document{}, err
 	}
+	d.Body, err = s.readRevisionBody(path, hash)
+	return d, err
+}
+
+func (s *Store) readRevisionBody(path string, hash []byte) (string, error) {
 	local, err := filepath.Localize(path)
 	if err != nil {
-		return Document{}, fmt.Errorf("%w: invalid revision path %q", ErrIntegrity, path)
+		return "", fmt.Errorf("%w: invalid revision path %q", ErrIntegrity, path)
 	}
 	f, err := os.Open(filepath.Join(s.root, local))
 	if err != nil {
-		return Document{}, fmt.Errorf("%w: open %q: %w", ErrIntegrity, path, err)
+		return "", fmt.Errorf("%w: open %q: %w", ErrIntegrity, path, err)
 	}
 	defer f.Close()
 	body, err := io.ReadAll(io.LimitReader(f, MaxDocumentBytes+1))
 	if err != nil {
-		return Document{}, fmt.Errorf("%w: read %q: %w", ErrIntegrity, path, err)
+		return "", fmt.Errorf("%w: read %q: %w", ErrIntegrity, path, err)
 	}
 	actual := sha256.Sum256(body)
 	if len(body) > MaxDocumentBytes || !utf8.Valid(body) || !bytes.Equal(hash, actual[:]) {
-		return Document{}, fmt.Errorf("%w: invalid or changed Markdown at %q", ErrIntegrity, path)
+		return "", fmt.Errorf("%w: invalid or changed Markdown at %q", ErrIntegrity, path)
 	}
-	d.Body = string(body)
-	return d, nil
+	return string(body), nil
 }
 
 // RecoverableDocumentPaths reports workspace-relative Markdown paths from

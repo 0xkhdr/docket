@@ -30,7 +30,14 @@ def check(binary, root):
     git_project = call("project", "add", "--path", str(repo))
     observed = call("git", "status", git_project["id"])
     assert observed["branch"] == "main" and observed["dirty"]
-    assert observed["changes"] == [{"xy": "??", "path": "café.txt"}]
+    assert observed["profile"] == "generic"
+    assert observed["changes"] == [{"xy": "??", "path": "café.txt", "categories": ["unknown"]}]
+    (repo / "composer.json").write_text('{"require":{"laravel/framework":"^12.0"}}', encoding="utf-8")
+    (repo / "routes").mkdir()
+    (repo / "routes" / "web.php").write_text("<?php\n", encoding="utf-8")
+    laravel = call("git", "status", git_project["id"])
+    assert laravel["profile"] == "laravel"
+    assert "routes" in next(item["categories"] for item in laravel["changes"] if item["path"] == "routes/web.php")
     call("git", "status", "missing", code=3)
     project = call("project", "add", "--path", str(root))
     assert call("project", "list") == [project, git_project]

@@ -10,7 +10,6 @@ import (
 	"os"
 	"time"
 
-	localgit "github.com/0xkhdr/docket/internal/git"
 	"github.com/0xkhdr/docket/internal/workspace"
 )
 
@@ -21,6 +20,8 @@ const usage = `Usage: docket [--help]
        docket --workspace DIR create --project ID --title TITLE
        docket --workspace DIR list --project ID
        docket --workspace DIR show ID
+       docket --workspace DIR resume DOCKET_ID
+       docket --workspace DIR activity DOCKET_ID
        docket --workspace DIR search QUERY
        docket --workspace DIR document save ID KIND --expected REVISION
        docket --workspace DIR document read ID KIND
@@ -32,10 +33,15 @@ const usage = `Usage: docket [--help]
        docket --workspace DIR decision show DECISION_ID
        docket --workspace DIR decision revise DECISION_ID --expected VERSION --text TEXT --rationale TEXT
        docket --workspace DIR decision accept DECISION_ID --expected VERSION
+       docket --workspace DIR KIND add DOCKET_ID --title TEXT [--body TEXT]
+       docket --workspace DIR KIND list DOCKET_ID
+       docket --workspace DIR KIND status DOCKET_ID RECORD_ID --expected VERSION --status STATUS
+       docket --workspace DIR question answer DOCKET_ID RECORD_ID --expected VERSION --text TEXT
 
 Docket is a local workspace for engineering tasks and context.
 Commands return JSON on success. Document kinds are note and spec.
 Document save reads Markdown from stdin. Use revision 0 for a new document.
+Engineering record kinds are requirement, finding, question, and plan.
 `
 
 func main() {
@@ -57,17 +63,23 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var action func(context.Context, *workspace.Store) (any, error)
 	open := workspace.OpenReadOnly
 	switch args := root.Args(); {
+	case len(args) == 2 && args[0] == "resume":
+		action = func(ctx context.Context, s *workspace.Store) (any, error) {
+			return s.Resume(ctx, args[1])
+		}
+	case len(args) == 2 && args[0] == "activity":
+		action = func(ctx context.Context, s *workspace.Store) (any, error) {
+			return s.Activity(ctx, args[1])
+		}
+	case len(args) >= 1 && (args[0] == "requirement" || args[0] == "finding" || args[0] == "question" || args[0] == "plan"):
+		var write bool
+		action, write = recordCommand(args, stderr)
+		if write {
+			open = workspace.Open
+		}
 	case len(args) == 3 && args[0] == "git" && args[1] == "status":
 		action = func(ctx context.Context, s *workspace.Store) (any, error) {
-			project, err := s.Project(ctx, args[2])
-			if err != nil {
-				return nil, err
-			}
-			result, err := localgit.Observe(ctx, project.Path)
-			if result.Changes == nil {
-				result.Changes = []localgit.Change{}
-			}
-			return result, err
+			return observeProject(ctx, s, args[2])
 		}
 	case len(args) == 2 && args[0] == "backup":
 		open = workspace.Open
@@ -179,11 +191,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintln(stderr, "docket:", err)
 	switch {
-	case errors.Is(err, workspace.ErrInvalid):
+	case errors.Is(err, workspace.ErrInvalid), errors.Is(err, workspace.ErrInvalidTransition):
 		return 2
 	case errors.Is(err, workspace.ErrNotFound):
 		return 3
-	case errors.Is(err, workspace.ErrConflict), errors.Is(err, workspace.ErrDecisionConflict), errors.Is(err, workspace.ErrDecisionAccepted):
+	case errors.Is(err, workspace.ErrConflict), errors.Is(err, workspace.ErrDecisionConflict),
+		errors.Is(err, workspace.ErrDecisionAccepted), errors.Is(err, workspace.ErrRecordConflict):
 		return 4
 	default:
 		return 1

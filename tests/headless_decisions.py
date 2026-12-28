@@ -22,6 +22,25 @@ def check(binary, root):
 
     project = call("project", "add", "--path", str(root))
     docket = call("create", "--project", project["id"], "--title", "Review storage")
+    docket_id = docket["id"]
+    requirement = call("requirement", "add", docket_id, "--title", "Preserve notes", "--body", "Save text unchanged")
+    finding = call("finding", "add", docket_id, "--title", "A local file", "--body", "Markdown is portable")
+    question = call("question", "add", docket_id, "--title", "What happens on conflict?")
+    step = call("plan", "add", docket_id, "--title", "Write a test", "--body", "Run it offline")
+    assert call("finding", "list", docket_id) == [finding]
+    assert call("plan", "list", docket_id) == [step]
+    assert call("resume", docket_id)["next_action"] == {
+        "kind": "answer_question", "record_id": question["id"]
+    }
+    answer = call("question", "answer", docket_id, question["id"], "--expected", "1",
+                  "--text", "Keep the saved version")
+    assert answer["status"] == "answered"
+    call("question", "answer", docket_id, question["id"], "--expected", "1", "--text", "Stale", code=4)
+    call("plan", "status", docket_id, step["id"], "--expected", "1", "--status", "in_progress")
+    call("plan", "status", docket_id, step["id"], "--expected", "2", "--status", "done")
+    assert call("requirement", "list", docket_id) == [requirement]
+    other = call("create", "--project", project["id"], "--title", "Separate activity")
+    assert [event["action"] for event in call("activity", other["id"])] == ["docket.create"]
     proposal = call("decision", "propose", docket["id"], "--text", "Choose A", "--rationale", "Initial option")
     did = proposal["id"]
     assert call("decision", "list", docket["id"]) == [proposal]
@@ -47,6 +66,7 @@ def check(binary, root):
     assert accepted["accepted_by"] == "local-human:cli"
     call("decision", "revise", did, "--expected", str(accepted["version"]), "--text", "Overwrite", "--rationale", "Not allowed", code=4)
     assert call("decision", "show", did) == accepted
+    assert call("resume", docket_id)["accepted_decisions"] == [accepted]
     backup = str(root / "backup")
     restored = str(root / "restored")
     call("backup", backup)

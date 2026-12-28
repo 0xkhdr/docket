@@ -25,7 +25,7 @@ var (
 const (
 	databaseName  = "docket.sqlite"
 	applicationID = 0x444f434b // DOCK
-	schemaVersion = 3
+	schemaVersion = 4
 )
 
 type Project struct {
@@ -135,7 +135,7 @@ func (s *Store) validateReadOnly(ctx context.Context) error {
 	switch {
 	case identity == applicationID && version == schemaVersion:
 		return nil
-	case identity == applicationID && (version == 1 || version == 2):
+	case identity == applicationID && version >= 1 && version < schemaVersion:
 	case identity == 0 && version == 1:
 		if err := validateLegacySchema(ctx, tx); err != nil {
 			return err
@@ -205,6 +205,12 @@ func (s *Store) migrate(ctx context.Context) error {
 			return err
 		}
 		version = 3
+	}
+	if version == 3 {
+		if _, err := tx.ExecContext(ctx, recordSchema+"PRAGMA user_version = 4;"); err != nil {
+			return err
+		}
+		version = 4
 	}
 	if version != schemaVersion {
 		return fmt.Errorf("unsupported schema version %d", version)
