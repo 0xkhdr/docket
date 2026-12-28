@@ -22,6 +22,8 @@ def check(binary, root):
         assert not result.stderr, result
         return json.loads(result.stdout)
 
+    call("show", "unknown", code=3)
+    assert not (root / "workspace").exists()
     project = call("project", "add", "--path", str(root))
     assert call("project", "list") == [project]
     assert call("list", "--project", project["id"]) == []

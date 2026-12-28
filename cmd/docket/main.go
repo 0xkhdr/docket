@@ -46,8 +46,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 2
 	}
 	var action func(context.Context, *workspace.Store) (any, error)
+	open := workspace.OpenReadOnly
 	switch args := root.Args(); {
 	case len(args) == 2 && args[0] == "document" && args[1] == "recoverable":
+		open = workspace.Open
 		action = func(ctx context.Context, s *workspace.Store) (any, error) {
 			paths, err := s.RecoverableDocumentPaths(ctx)
 			if paths == nil {
@@ -69,6 +71,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			action = func(ctx context.Context, s *workspace.Store) (any, error) { return s.ListDockets(ctx, *project) }
 		}
 	case len(args) >= 2 && args[0] == "project" && args[1] == "add":
+		open = workspace.Open
 		f := flag.NewFlagSet("project add", flag.ContinueOnError)
 		f.SetOutput(stderr)
 		path := f.String("path", "", "project directory")
@@ -76,6 +79,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			action = func(ctx context.Context, s *workspace.Store) (any, error) { return s.AddProject(ctx, *path) }
 		}
 	case len(args) >= 1 && args[0] == "create":
+		open = workspace.Open
 		f := flag.NewFlagSet("create", flag.ContinueOnError)
 		f.SetOutput(stderr)
 		project := f.String("project", "", "project ID")
@@ -90,6 +94,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return s.ReadDocument(ctx, args[2], args[3])
 		}
 	case len(args) >= 4 && args[0] == "document" && args[1] == "save":
+		open = workspace.Open
 		f := flag.NewFlagSet("document save", flag.ContinueOnError)
 		f.SetOutput(stderr)
 		expected := f.Int("expected", -1, "expected revision (0 for a new document)")
@@ -117,7 +122,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	s, err := workspace.Open(ctx, *dir)
+	s, err := open(ctx, *dir)
 	if err == nil {
 		defer s.Close()
 		var result any

@@ -22,6 +22,12 @@ var (
 	ErrNotFound = errors.New("not found")
 )
 
+const (
+	databaseName  = "docket.sqlite"
+	applicationID = 0x444f434b // DOCK
+	schemaVersion = 2
+)
+
 type Project struct {
 	ID   string `json:"id"`
 	Path string `json:"path"`
@@ -46,7 +52,7 @@ func Open(ctx context.Context, root string) (*Store, error) {
 	if err := os.MkdirAll(root, 0700); err != nil {
 		return nil, err
 	}
-	path := filepath.Join(root, "docket.sqlite")
+	path := filepath.Join(root, databaseName)
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err == nil {
 		if err := f.Close(); err != nil {
@@ -55,27 +61,98 @@ func Open(ctx context.Context, root string) (*Store, error) {
 	} else if !errors.Is(err, os.ErrExist) {
 		return nil, err
 	}
-	u := url.URL{Scheme: "file", Path: path}
-	q := u.Query()
-	for _, pragma := range []string{"busy_timeout(3000)", "foreign_keys(1)", "synchronous(FULL)"} {
-		q.Add("_pragma", pragma)
-	}
-	// Reserve the writer before migrations and cross-store document writes.
-	q.Set("_txlock", "immediate")
-	u.RawQuery = q.Encode()
-	db, err := sql.Open("sqlite", u.String())
+	s, err := openDatabase(root, "rw")
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{db: db, root: root}
 	if err := s.migrate(ctx); err != nil {
-		db.Close()
+		s.Close()
 		return nil, fmt.Errorf("initialize workspace: %w", err)
 	}
 	return s, nil
 }
 
+// OpenReadOnly opens an existing, current workspace without initializing or
+// migrating it or reserving a writer.
+func OpenReadOnly(ctx context.Context, root string) (*Store, error) {
+	root, err := filepath.Abs(root)
+	if err != nil {
+		return nil, err
+	}
+	s, err := openDatabase(root, "ro")
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("%w: workspace database: %w", ErrNotFound, err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := s.validateReadOnly(ctx); err != nil {
+		s.Close()
+		return nil, fmt.Errorf("open workspace read-only: %w", err)
+	}
+	return s, nil
+}
+
+func openDatabase(root, mode string) (*Store, error) {
+	path := filepath.Join(root, databaseName)
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("workspace database %q is not a regular file", path)
+	}
+	u := url.URL{Scheme: "file", Path: path}
+	q := u.Query()
+	q.Set("mode", mode)
+	q.Add("_pragma", "busy_timeout(3000)")
+	if mode == "rw" {
+		q.Add("_pragma", "foreign_keys(1)")
+		q.Add("_pragma", "synchronous(FULL)")
+		// Reserve the writer before migrations and cross-store writes.
+		q.Set("_txlock", "immediate")
+	}
+	u.RawQuery = q.Encode()
+	db, err := sql.Open("sqlite", u.String())
+	if err != nil {
+		return nil, err
+	}
+	return &Store{db: db, root: root}, nil
+}
+
 func (s *Store) Close() error { return s.db.Close() }
+
+func (s *Store) validateReadOnly(ctx context.Context) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	identity, version, err := workspaceHeader(ctx, tx)
+	if err != nil {
+		return err
+	}
+	switch {
+	case identity == applicationID && version == schemaVersion:
+		return nil
+	case identity == applicationID && version == 1:
+	case identity == 0 && version == 1:
+		if err := validateLegacySchema(ctx, tx); err != nil {
+			return err
+		}
+	case identity == applicationID:
+		return fmt.Errorf("unsupported schema version %d (expected %d)", version, schemaVersion)
+	default:
+		return errors.New("database is not a recognized Docket workspace")
+	}
+	return fmt.Errorf("workspace schema version %d requires migration; open it with a write command (for example, docket --workspace <workspace> project add --path <project>)", version)
+}
+
+func workspaceHeader(ctx context.Context, tx *sql.Tx) (identity, version int, err error) {
+	err = tx.QueryRowContext(ctx, `SELECT application_id, user_version
+FROM pragma_application_id(), pragma_user_version()`).Scan(&identity, &version)
+	return
+}
 
 func (s *Store) migrate(ctx context.Context) error {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -83,62 +160,36 @@ func (s *Store) migrate(ctx context.Context) error {
 		return err
 	}
 	defer tx.Rollback()
-	var version int
-	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
-		return err
-	}
-	const applicationID = 0x444f434b // DOCK
-	var identity int
-	if err := tx.QueryRowContext(ctx, "PRAGMA application_id").Scan(&identity); err != nil {
+	identity, version, err := workspaceHeader(ctx, tx)
+	if err != nil {
 		return err
 	}
 	if identity != 0 && identity != applicationID {
 		return errors.New("database belongs to a different application")
 	}
 	if identity == 0 {
-		var objects, matches int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*),
-count(*) FILTER (WHERE type = 'table' AND name IN ('projects', 'dockets', 'activity'))
-FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'`).Scan(&objects, &matches); err != nil {
-			return err
-		}
-		if !(version == 0 && objects == 0 || version == 1 && objects == 3 && matches == 3) {
-			return errors.New("database is not a recognized Docket workspace")
-		}
-		if version == 1 {
-			for _, query := range []string{
-				"SELECT id,path FROM projects LIMIT 0",
-				"SELECT id,project_id,title FROM dockets LIMIT 0",
-				"SELECT sequence,action,target,occurred_at FROM activity LIMIT 0",
-			} {
-				rows, err := tx.QueryContext(ctx, query)
-				if err != nil {
-					return fmt.Errorf("invalid legacy Docket workspace: %w", err)
-				}
-				if err := rows.Close(); err != nil {
-					return err
-				}
+		switch version {
+		case 0:
+			info, err := os.Stat(filepath.Join(s.root, databaseName))
+			if err != nil {
+				return err
 			}
+			if info.Size() != 0 {
+				return errors.New("database is not a recognized Docket workspace")
+			}
+		case 1:
+			if err := validateLegacySchema(ctx, tx); err != nil {
+				return err
+			}
+		default:
+			return errors.New("database is not a recognized Docket workspace")
 		}
 		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA application_id = %d", applicationID)); err != nil {
 			return err
 		}
 	}
 	if version == 0 {
-		if _, err := tx.ExecContext(ctx, `
-CREATE TABLE projects (id TEXT PRIMARY KEY NOT NULL, path TEXT NOT NULL UNIQUE) STRICT;
-CREATE TABLE dockets (
-    id TEXT PRIMARY KEY NOT NULL,
-    project_id TEXT NOT NULL REFERENCES projects(id),
-    title TEXT NOT NULL
-) STRICT;
-CREATE TABLE activity (
-    sequence INTEGER PRIMARY KEY,
-    action TEXT NOT NULL,
-    target TEXT NOT NULL,
-    occurred_at TEXT NOT NULL
-) STRICT;
-PRAGMA user_version = 1;`); err != nil {
+		if _, err := tx.ExecContext(ctx, legacySchema+"PRAGMA user_version = 1;"); err != nil {
 			return err
 		}
 		version = 1
@@ -164,11 +215,62 @@ CREATE TABLE documents (
 PRAGMA user_version = 2;`); err != nil {
 			return err
 		}
-	case 2:
+	case schemaVersion:
 	default:
 		return fmt.Errorf("unsupported schema version %d", version)
 	}
 	return tx.Commit()
+}
+
+const legacySchema = `CREATE TABLE projects (id TEXT PRIMARY KEY NOT NULL, path TEXT NOT NULL UNIQUE) STRICT;
+CREATE TABLE dockets (
+    id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL REFERENCES projects(id),
+    title TEXT NOT NULL
+) STRICT;
+CREATE TABLE activity (
+    sequence INTEGER PRIMARY KEY,
+    action TEXT NOT NULL,
+    target TEXT NOT NULL,
+    occurred_at TEXT NOT NULL
+) STRICT;
+`
+
+// The original release had no application ID. Only adopt databases with
+// the schema it shipped, not arbitrary tables with matching names and columns.
+func validateLegacySchema(ctx context.Context, tx *sql.Tx) error {
+	rows, err := tx.QueryContext(ctx, `SELECT sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*'`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	normalize := func(ddl string) string {
+		return strings.NewReplacer("( ", "(", " )", ")").Replace(strings.Join(strings.Fields(ddl), " "))
+	}
+	expected := make(map[string]bool)
+	for _, ddl := range strings.Split(strings.TrimSpace(legacySchema), ";") {
+		if ddl = normalize(ddl); ddl != "" {
+			expected[ddl] = true
+		}
+	}
+	for rows.Next() {
+		var ddl string
+		if err := rows.Scan(&ddl); err != nil {
+			return err
+		}
+		ddl = normalize(ddl)
+		if !expected[ddl] {
+			return errors.New("database is not a recognized legacy Docket workspace")
+		}
+		delete(expected, ddl)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if len(expected) != 0 {
+		return errors.New("database is not a recognized legacy Docket workspace")
+	}
+	return nil
 }
 
 func (s *Store) AddProject(ctx context.Context, path string) (Project, error) {
