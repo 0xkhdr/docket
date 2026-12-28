@@ -20,7 +20,7 @@ func TestRun(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			if got := run(tc.args, &stdout, &stderr); got != tc.code {
+			if got := run(tc.args, strings.NewReader(""), &stdout, &stderr); got != tc.code {
 				t.Fatalf("exit code = %d, want %d", got, tc.code)
 			}
 			if tc.code == 0 {

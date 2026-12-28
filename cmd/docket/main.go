@@ -17,16 +17,19 @@ const usage = `Usage: docket [--help]
        docket --workspace DIR project add --path DIR
        docket --workspace DIR create --project ID --title TITLE
        docket --workspace DIR show ID
+       docket --workspace DIR document save ID KIND --expected REVISION
+       docket --workspace DIR document read ID KIND
 
 Docket is a local workspace for engineering tasks and context.
-Commands return JSON on success.
+Commands return JSON on success. Document kinds are note and spec.
+Document save reads Markdown from stdin. Use revision 0 for a new document.
 `
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-func run(args []string, stdout, stderr io.Writer) int {
+func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) == 0 || (len(args) == 1 && (args[0] == "--help" || args[0] == "-h")) {
 		fmt.Fprint(stdout, usage)
 		return 0
@@ -57,6 +60,31 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	case len(args) == 2 && args[0] == "show":
 		action = func(ctx context.Context, s *workspace.Store) (any, error) { return s.Show(ctx, args[1]) }
+	case len(args) == 4 && args[0] == "document" && args[1] == "read":
+		action = func(ctx context.Context, s *workspace.Store) (any, error) {
+			return s.ReadDocument(ctx, args[2], args[3])
+		}
+	case len(args) >= 4 && args[0] == "document" && args[1] == "save":
+		f := flag.NewFlagSet("document save", flag.ContinueOnError)
+		f.SetOutput(stderr)
+		expected := f.Int("expected", -1, "expected revision (0 for a new document)")
+		if f.Parse(args[4:]) == nil && f.NArg() == 0 && *expected >= 0 {
+			if *dir == "" {
+				break
+			}
+			body, err := io.ReadAll(io.LimitReader(stdin, workspace.MaxDocumentBytes+1))
+			if err != nil {
+				fmt.Fprintln(stderr, "docket: read Markdown:", err)
+				return 1
+			}
+			if len(body) > workspace.MaxDocumentBytes {
+				fmt.Fprintf(stderr, "docket: Markdown exceeds %d bytes\n", workspace.MaxDocumentBytes)
+				return 2
+			}
+			action = func(ctx context.Context, s *workspace.Store) (any, error) {
+				return s.SaveDocument(ctx, args[2], args[3], *expected, string(body))
+			}
+		}
 	}
 	if *dir == "" || action == nil {
 		fmt.Fprintln(stderr, "docket: invalid arguments; see docket --help")
@@ -82,6 +110,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	case errors.Is(err, workspace.ErrNotFound):
 		return 3
+	case errors.Is(err, workspace.ErrConflict):
+		return 4
 	default:
 		return 1
 	}

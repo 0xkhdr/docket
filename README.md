@@ -21,6 +21,10 @@ The headless workspace can register a local directory and create and reopen a Do
 ./bin/docket --workspace ./my-workspace project add --path /path/to/project
 ./bin/docket --workspace ./my-workspace create --project PROJECT_ID --title "First Docket"
 ./bin/docket --workspace ./my-workspace show DOCKET_ID
+printf '# First note\n' | ./bin/docket --workspace ./my-workspace document save DOCKET_ID note --expected 0
+./bin/docket --workspace ./my-workspace document read DOCKET_ID note
 ```
 
-Markdown notes and the shared desktop workflow are not yet available. This is not a release.
+The same commands support `spec` documents. Use the last read revision for an edit; exit code `4` means the revision has changed and the edit was not applied. `make check-headless` exercises the workflow across CLI processes, including competing saves.
+
+The shared desktop workflow is not yet available. This is not a release.

@@ -1,7 +1,10 @@
-.PHONY: build check check-storage
+.PHONY: build check check-storage check-headless
 
 build:
 	go build -o bin/docket ./cmd/docket
+
+check-headless: build
+	python3 tests/headless_documents.py ./bin/docket
 
 check:
 	@test -z "$$(gofmt -l cmd internal)" || { gofmt -l cmd internal; exit 1; }

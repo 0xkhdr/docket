@@ -1,0 +1,65 @@
+"""Offline acceptance test against a built Docket binary."""
+
+import json
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+def check(binary, root):
+    prefix = [binary, "--workspace", str(root / "workspace")]
+
+    def call(*args, body=None, code=0):
+        result = subprocess.run(
+            prefix + list(args), input=body, capture_output=True, timeout=15
+        )
+        assert result.returncode == code, (args, result)
+        if code:
+            assert not result.stdout and result.stderr, result
+            return None
+        assert not result.stderr, result
+        return json.loads(result.stdout)
+
+    project = call("project", "add", "--path", str(root))
+    docket = call("create", "--project", project["id"], "--title", "Offline note")
+    assert call("show", docket["id"]) == docket
+
+    note = (docket["id"], "note")
+    body = "# Investigation\n\nPreserve spaces and café.\n"
+    first = call("document", "save", *note, "--expected", "0", body=body.encode())
+    assert first == {
+        "docket_id": docket["id"],
+        "kind": "note",
+        "revision": 1,
+        "body": body,
+    }
+    assert call("document", "read", *note) == first
+    call("document", "save", *note, "--expected", "0", body=b"stale edit\n", code=4)
+    assert call("document", "read", *note) == first
+    second = call("document", "save", *note, "--expected", "1", body=b"Revision two\n")
+    assert second["revision"] == 2 and second["body"] == "Revision two\n"
+    assert call("document", "read", *note) == second
+    call("document", "read", docket["id"], "spec", code=3)
+
+    def write_contender(number):
+        body = f"Contender {number}\n"
+        result = subprocess.run(
+            prefix + ["document", "save", *note, "--expected", "2"],
+            input=body.encode(), capture_output=True, timeout=15,
+        )
+        return result, body
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        contenders = list(executor.map(write_contender, range(2)))
+    assert sorted(result.returncode for result, _ in contenders) == [0, 4], contenders
+    winner, body = next(pair for pair in contenders if pair[0].returncode == 0)
+    saved = json.loads(winner.stdout)
+    assert saved["revision"] == 3 and saved["body"] == body
+    assert call("document", "read", *note) == saved
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="docket-acceptance-") as directory:
+        check(str(Path(sys.argv[1]).resolve(strict=True)), Path(directory))
