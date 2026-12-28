@@ -1,6 +1,20 @@
 package workspace
 
-import "context"
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+)
+
+func (s *Store) Project(ctx context.Context, id string) (Project, error) {
+	var p Project
+	err := s.db.QueryRowContext(ctx, `SELECT id, path FROM projects WHERE id = ?`, id).Scan(&p.ID, &p.Path)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Project{}, fmt.Errorf("%w: project %q", ErrNotFound, id)
+	}
+	return p, err
+}
 
 func (s *Store) ListProjects(ctx context.Context) ([]Project, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, path FROM projects ORDER BY path, id`)

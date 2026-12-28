@@ -24,8 +24,16 @@ def check(binary, root):
 
     call("show", "unknown", code=3)
     assert not (root / "workspace").exists()
+    repo = root / "local repo"
+    subprocess.run(["git", "init", "--initial-branch=main", str(repo)], check=True, capture_output=True, timeout=15)
+    (repo / "café.txt").write_text("untracked", encoding="utf-8")
+    git_project = call("project", "add", "--path", str(repo))
+    observed = call("git", "status", git_project["id"])
+    assert observed["branch"] == "main" and observed["dirty"]
+    assert observed["changes"] == [{"xy": "??", "path": "café.txt"}]
+    call("git", "status", "missing", code=3)
     project = call("project", "add", "--path", str(root))
-    assert call("project", "list") == [project]
+    assert call("project", "list") == [project, git_project]
     assert call("list", "--project", project["id"]) == []
     docket = call("create", "--project", project["id"], "--title", "Offline note")
     assert call("list", "--project", project["id"]) == [docket]

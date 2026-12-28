@@ -10,12 +10,14 @@ import (
 	"os"
 	"time"
 
+	localgit "github.com/0xkhdr/docket/internal/git"
 	"github.com/0xkhdr/docket/internal/workspace"
 )
 
 const usage = `Usage: docket [--help]
        docket --workspace DIR project add --path DIR
        docket --workspace DIR project list
+       docket --workspace DIR git status PROJECT_ID
        docket --workspace DIR create --project ID --title TITLE
        docket --workspace DIR list --project ID
        docket --workspace DIR show ID
@@ -55,6 +57,18 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var action func(context.Context, *workspace.Store) (any, error)
 	open := workspace.OpenReadOnly
 	switch args := root.Args(); {
+	case len(args) == 3 && args[0] == "git" && args[1] == "status":
+		action = func(ctx context.Context, s *workspace.Store) (any, error) {
+			project, err := s.Project(ctx, args[2])
+			if err != nil {
+				return nil, err
+			}
+			result, err := localgit.Observe(ctx, project.Path)
+			if result.Changes == nil {
+				result.Changes = []localgit.Change{}
+			}
+			return result, err
+		}
 	case len(args) == 2 && args[0] == "backup":
 		open = workspace.Open
 		action = func(ctx context.Context, s *workspace.Store) (any, error) {

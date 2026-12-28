@@ -16,20 +16,20 @@ import (
 // Observation is a local worktree snapshot. Branch is empty when Detached.
 // An unborn branch has its name and is not detached.
 type Observation struct {
-	Root     string
-	Branch   string
-	Detached bool
-	Dirty    bool
-	Changes  []Change
+	Root     string   `json:"root"`
+	Branch   string   `json:"branch"`
+	Detached bool     `json:"detached"`
+	Dirty    bool     `json:"dirty"`
+	Changes  []Change `json:"changes"`
 }
 
 // Change describes one staged, unstaged, or untracked status entry. XY is
 // Git's porcelain v2 status (including "??"). OriginalPath is set for renames
 // and copies. Paths are worktree-relative and may contain non-UTF-8 bytes.
 type Change struct {
-	XY           string
-	Path         string
-	OriginalPath string
+	XY           string `json:"xy"`
+	Path         string `json:"path"`
+	OriginalPath string `json:"original_path,omitempty"`
 }
 
 const (
