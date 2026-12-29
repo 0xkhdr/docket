@@ -33,3 +33,8 @@ The Linux amd64 headless archive built from `4fdec01` passed its SHA-256
 sidecar check. The extracted binary passed `--help`, `tests/headless_documents.py`,
 and `tests/headless_decisions.py`, including the offline evidence-and-restore
 workflow. This smoke test ran on the build host, not a clean installation host.
+
+The routine Ubuntu 24.04 `headless-archive` CI job now verifies the archive
+checksum and exercises the extracted binary. The `headless_mcp.py` check
+starts its actual stdio server and checks tool discovery, a scoped resource,
+and the resume prompt without contacting a model provider.
