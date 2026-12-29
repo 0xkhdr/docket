@@ -15,3 +15,16 @@ platform, artifact, and workflow for each manual check.
 
 Never use a production credential or confidential issue as a test fixture.
 Do not weaken app or OS sandbox settings to make a release check pass.
+
+## Manual engineering walkthrough
+
+On Ubuntu 24.04 amd64 at `8d9e715`, the validation task was to check Docket's
+manual verification reporting against the Docket repository itself. Using a
+fresh workspace, we manually created the Docket, added a requirement and ordered
+plan step, saved a note, and confirmed that `resume` selected the active step.
+We ran `make check build`, `make check-headless`, and `make check-storage`, then
+recorded the actual result against the tested commit and requirement version.
+The MR draft labeled it as a reported pass at the current revision. Backing up
+and restoring into a separate directory preserved the evidence and produced
+identical draft text. No Jira, Codex turn, or desktop was involved in this run.
+This does not cover the real Laravel task or graphical acceptance.
