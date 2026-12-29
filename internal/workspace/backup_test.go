@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -159,21 +160,43 @@ func TestBackupRestoreRejectCorruption(t *testing.T) {
 			t.Fatal(err)
 		}
 		corrupt(filepath.Join(backup, name))
-		dst := filepath.Join(base, "restore")
-		if err := Restore(ctx, backup, dst); !errors.Is(err, ErrIntegrity) {
+		dst := filepath.Join(base, "restore-"+filepath.Base(name))
+		if err := Restore(ctx, backup, dst); !errors.Is(err, ErrIntegrity) || !strings.Contains(err.Error(), "incomplete") {
 			t.Fatalf("restore with corrupt %q: %v", name, err)
-		}
-		if _, err := os.Lstat(dst); !errors.Is(err, os.ErrNotExist) {
-			t.Fatalf("failed restore left destination: %v", err)
 		}
 	}
 	corrupt(filepath.Join(root, historical))
 	dst := filepath.Join(base, "backup")
-	if err := s.Backup(ctx, dst); !errors.Is(err, ErrIntegrity) {
+	if err := s.Backup(ctx, dst); !errors.Is(err, ErrIntegrity) || !strings.Contains(err.Error(), "incomplete") {
 		t.Fatalf("backup with changed historical revision: %v", err)
 	}
-	if _, err := os.Lstat(dst); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("failed backup left destination: %v", err)
+	if _, err := os.Lstat(filepath.Join(dst, backupManifest)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("failed backup published a manifest: %v", err)
+	}
+}
+
+func TestFailedSnapshotDoesNotDeleteReplacementDestination(t *testing.T) {
+	source, parent := t.TempDir(), t.TempDir()
+	dst := filepath.Join(parent, "snapshot")
+	sentinel := filepath.Join(dst, "keep")
+	copyErr := errors.New("copy failed")
+	err := newSnapshotDirectory(t.Context(), source, dst, func(path string) error {
+		if err := os.Rename(path, filepath.Join(parent, "moved")); err != nil {
+			return err
+		}
+		if err := os.Mkdir(path, 0700); err != nil {
+			return err
+		}
+		if err := os.WriteFile(sentinel, []byte("keep"), 0600); err != nil {
+			return err
+		}
+		return copyErr
+	})
+	if !errors.Is(err, copyErr) || !strings.Contains(err.Error(), "incomplete") {
+		t.Fatalf("snapshot error = %v", err)
+	}
+	if got, err := os.ReadFile(sentinel); err != nil || string(got) != "keep" {
+		t.Fatalf("replacement destination was changed: %q, %v", got, err)
 	}
 }
 
@@ -195,13 +218,13 @@ func TestBackupRespectsWriterReservation(t *testing.T) {
 	if err := s.Backup(ctx, dst); err == nil {
 		t.Fatal("backup succeeded while another Store held the writer")
 	}
-	if _, err := os.Lstat(dst); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("blocked backup left destination: %v", err)
-	}
 	if err := tx.Rollback(); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Backup(ctx, dst); err != nil {
+	if err := s.Backup(ctx, dst); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("backup reused a failed destination: %v", err)
+	}
+	if err := s.Backup(ctx, filepath.Join(t.TempDir(), "retry")); err != nil {
 		t.Fatal(err)
 	}
 }

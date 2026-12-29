@@ -25,6 +25,7 @@ const backupManifest = "snapshot-v1.sha256"
 // writable Store to reserve SQLite's writer, but performs no logical writes.
 // Uncommitted staged/orphan Markdown is deliberately excluded: it may be
 // incomplete and has no committed digest. It remains recoverable at the source.
+// On error, a newly created destination may be incomplete and must not be used.
 func (s *Store) Backup(ctx context.Context, destination string) error {
 	return newSnapshotDirectory(ctx, s.root, destination, func(dst string) error {
 		writer, err := s.db.Conn(ctx)
@@ -77,6 +78,7 @@ func (s *Store) Backup(ctx context.Context, destination string) error {
 
 // Restore validates a Backup snapshot and copies its committed state to a new
 // workspace directory. It never opens the source with SQLite or migrates it.
+// On error, a newly created destination may be incomplete and must not be used.
 func Restore(ctx context.Context, backupDir, destination string) error {
 	return newSnapshotDirectory(ctx, backupDir, destination, func(dst string) error {
 		root, err := os.OpenRoot(backupDir)
@@ -290,8 +292,8 @@ func writeSnapshotFile(path string, mode os.FileMode, write func(io.Writer) erro
 }
 
 // Reserve the destination atomically without an overwrite-capable directory
-// rename. Callers must wait for success before using it; a process crash can
-// leave a partial directory. Errors remove only the directory we reserved.
+// rename. Once reserved, never delete by path on failure: the path might no
+// longer refer to the directory we created.
 func newSnapshotDirectory(ctx context.Context, source, destination string, copy func(string) error) (err error) {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -324,11 +326,57 @@ func newSnapshotDirectory(ctx context.Context, source, destination string, copy 
 	}
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, os.RemoveAll(dst))
+			err = fmt.Errorf("destination %q may be incomplete; do not use it: %w", dst, err)
 		}
 	}()
 	if err := copy(dst); err != nil {
 		return err
 	}
+	if err := syncSnapshotDirectories(ctx, dst); err != nil {
+		return err
+	}
+	if err := syncSnapshotDirectory(parent); err != nil {
+		return err
+	}
 	return ctx.Err()
+}
+
+// Files are synced when written. Sync their directory entries from the leaves
+// up so each directory is durable before its entry in the containing directory.
+func syncSnapshotDirectories(ctx context.Context, dst string) error {
+	var dirs []string
+	if err := filepath.WalkDir(dst, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if path == dst && !entry.IsDir() {
+			return fmt.Errorf("snapshot destination %q is not a directory", dst)
+		}
+		if entry.IsDir() {
+			dirs = append(dirs, path)
+		}
+		return ctx.Err()
+	}); err != nil {
+		return err
+	}
+	for i := len(dirs) - 1; i >= 0; i-- {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := syncSnapshotDirectory(dirs[i]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func syncSnapshotDirectory(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	if err := errors.Join(f.Sync(), f.Close()); err != nil {
+		return fmt.Errorf("sync snapshot directory %q: %w", path, err)
+	}
+	return nil
 }

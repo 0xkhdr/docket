@@ -3,6 +3,7 @@ package workspace
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"errors"
@@ -108,20 +109,26 @@ const stagedMarkdown = "staged.md"
 const publishedMarkdown = "body.md"
 
 func (s *Store) publishDocument(d Document) (string, error) {
+	root, err := os.OpenRoot(s.root)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+
 	// A reserved attempt directory prevents even an interrupted save of the
 	// same logical revision from being overwritten. Its paths identify staged
 	// and published bytes without a separately mutable recovery manifest.
 	key := sha256.Sum256([]byte(d.DocketID))
-	parent := filepath.Join(s.root, "documents", "dockets", fmt.Sprintf("%x", key), d.Kind)
-	if err := os.MkdirAll(parent, 0700); err != nil {
+	parent := filepath.Join("documents", "dockets", fmt.Sprintf("%x", key), d.Kind)
+	if err := root.MkdirAll(parent, 0700); err != nil {
 		return "", err
 	}
-	dir, err := os.MkdirTemp(parent, fmt.Sprintf("r%06d-", d.Revision))
+	dir, err := reserveDocumentAttempt(root, parent, d.Revision)
 	if err != nil {
 		return "", err
 	}
 	stage, final := filepath.Join(dir, stagedMarkdown), filepath.Join(dir, publishedMarkdown)
-	f, err := os.OpenFile(stage, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0400)
+	f, err := root.OpenFile(stage, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0400)
 	if err != nil {
 		return "", err
 	}
@@ -129,24 +136,35 @@ func (s *Store) publishDocument(d Document) (string, error) {
 	if err := errors.Join(writeErr, f.Sync(), f.Close()); err != nil {
 		return "", err
 	}
-	if err := os.Rename(stage, final); err != nil {
+	if err := root.Rename(stage, final); err != nil {
 		return "", err
 	}
 	// Flush the rename and every directory entry that might be newly created.
 	for p := dir; ; p = filepath.Dir(p) {
-		f, err := os.Open(p)
+		f, err := root.Open(p)
 		if err != nil {
 			return "", err
 		}
 		if err := errors.Join(f.Sync(), f.Close()); err != nil {
 			return "", err
 		}
-		if p == s.root {
+		if p == "." {
 			break
 		}
 	}
-	path, err := filepath.Rel(s.root, final)
-	return filepath.ToSlash(path), err
+	return filepath.ToSlash(final), nil
+}
+
+func reserveDocumentAttempt(root *os.Root, parent string, revision int) (string, error) {
+	// os.MkdirTemp takes an ambient path; reserve the name through the root.
+	for range 10 {
+		dir := filepath.Join(parent, fmt.Sprintf("r%06d-%s", revision, rand.Text()))
+		err := root.Mkdir(dir, 0700)
+		if !errors.Is(err, fs.ErrExist) {
+			return dir, err
+		}
+	}
+	return "", fmt.Errorf("reserve revision %d attempt in %q: %w", revision, parent, fs.ErrExist)
 }
 
 func (s *Store) ReadDocument(ctx context.Context, docketID, kind string) (Document, error) {
@@ -182,11 +200,33 @@ func (s *Store) readRevisionBody(path string, hash []byte) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("%w: invalid revision path %q", ErrIntegrity, path)
 	}
-	f, err := os.Open(filepath.Join(s.root, local))
+	root, err := os.OpenRoot(s.root)
+	if err != nil {
+		return "", fmt.Errorf("%w: open workspace root: %w", ErrIntegrity, err)
+	}
+	defer root.Close()
+
+	// Reject non-regular entries before opening (a FIFO, for example, can
+	// block on open), and verify the opened handle before reading.
+	info, err := root.Lstat(local)
+	if err != nil {
+		return "", fmt.Errorf("%w: inspect %q: %w", ErrIntegrity, path, err)
+	}
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("%w: revision %q is not a regular file", ErrIntegrity, path)
+	}
+	f, err := root.Open(local)
 	if err != nil {
 		return "", fmt.Errorf("%w: open %q: %w", ErrIntegrity, path, err)
 	}
 	defer f.Close()
+	info, err = f.Stat()
+	if err != nil {
+		return "", fmt.Errorf("%w: stat opened revision %q: %w", ErrIntegrity, path, err)
+	}
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("%w: opened revision %q is not a regular file", ErrIntegrity, path)
+	}
 	body, err := io.ReadAll(io.LimitReader(f, MaxDocumentBytes+1))
 	if err != nil {
 		return "", fmt.Errorf("%w: read %q: %w", ErrIntegrity, path, err)

@@ -48,8 +48,8 @@ content cannot be revised.
 ```
 
 Backup and restore require a new destination directory and never overwrite one.
-Wait for success before using a destination. A killed process can leave a partial
-directory. A snapshot includes committed history, not uncommitted recovery files
+Wait for success before using a destination. A failure or interruption can leave
+an incomplete directory; retry with a new path. A snapshot includes committed history, not uncommitted recovery files
 or workspace configuration; treat it as private.
 
 The [desktop build and walkthrough](cmd/docket-desktop/README.md) use the same
