@@ -23,6 +23,13 @@ rejected, and the tool cannot modify specs, accept decisions or post externally.
 The actor string labels local audit records; it is not strong authentication.
 Use regular interactive approval when enabling this tool on real workspaces.
 
+Clients that support MCP resources can discover the scoped project context
+and Docket sections for requirements, specifications, decisions, plans, and
+verification. Clients that support MCP prompts can request `investigate`,
+`design`, `implement`, `review`, `resume`, or `deliver` with a Docket ID.
+Prompts contain instructions, not stored task text. SDK tests cover discovery,
+scope, and payload bounds; the Codex CLI smoke tests below exercised tools only.
+
 Only enable it for a project whose metadata and document previews you are
 allowed to share with your Codex model provider. Starting the server itself
 does not make network requests; a Codex turn can send returned context to its
