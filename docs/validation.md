@@ -28,3 +28,8 @@ The MR draft labeled it as a reported pass at the current revision. Backing up
 and restoring into a separate directory preserved the evidence and produced
 identical draft text. No Jira, Codex turn, or desktop was involved in this run.
 This does not cover the real Laravel task or graphical acceptance.
+
+The Linux amd64 headless archive built from `4fdec01` passed its SHA-256
+sidecar check. The extracted binary passed `--help`, `tests/headless_documents.py`,
+and `tests/headless_decisions.py`, including the offline evidence-and-restore
+workflow. This smoke test ran on the build host, not a clean installation host.
