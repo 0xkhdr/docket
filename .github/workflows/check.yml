@@ -18,3 +18,28 @@ jobs:
       - run: ./bin/docket --help
       - run: make check-headless
       - run: make check-storage
+
+  headless-archive:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Check the extracted archive without desktop dependencies
+        shell: bash
+        run: |
+          output=$(bash scripts/package-linux.sh headless "$RUNNER_TEMP")
+          (
+            cd "$output"
+            sha256sum -c ./*.sha256
+            tar -xzf ./*.tar.gz
+          )
+          binaries=("$output"/*/docket)
+          test "${#binaries[@]}" -eq 1
+          binary="${binaries[0]}"
+          "$binary" --help
+          for test in tests/headless_*.py; do
+            python3 "$test" "$binary"
+          done
