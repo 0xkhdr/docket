@@ -72,6 +72,24 @@ def check(binary, root):
     assert "Choose B" in draft and "Preserve notes" in draft
     assert "unknown" in draft.lower()
     assert draft == call("mr", "draft", docket_id)["markdown"]
+    commit = "a" * 40
+    evidence = call(
+        "evidence", "add", docket_id, "--description", "Ran the offline check",
+        "--outcome", "passed", "--commit", commit,
+        "--requirement", requirement["id"], "--expected", "1",
+    )
+    assert call("evidence", "list", docket_id) == [evidence]
+    current = call("mr", "draft", docket_id, "--commit", commit)["markdown"]
+    assert "Ran the offline check" in current and "Current revision" in current
+    stale = call("mr", "draft", docket_id, "--commit", "b" * 40)["markdown"]
+    assert "Stale" in stale
+    call("requirement", "status", docket_id, requirement["id"], "--expected", "1",
+         "--status", "in_progress")
+    stale_requirement = call("mr", "draft", docket_id, "--commit", commit)["markdown"]
+    assert "Stale" in stale_requirement
+    call("evidence", "add", other["id"], "--description", "Wrong Docket",
+         "--outcome", "passed", "--commit", commit, "--requirement", requirement["id"],
+         "--expected", "2", code=3)
     today = datetime.now(timezone.utc).date()
     standup = call("standup", docket_id, "--from", today.isoformat(),
                    "--to", (today + timedelta(days=1)).isoformat())["markdown"]
@@ -85,6 +103,9 @@ def check(binary, root):
     assert json.loads(subprocess.check_output(
         [binary, "--workspace", restored, "decision", "show", did], timeout=15
     )) == accepted
+    assert json.loads(subprocess.check_output(
+        [binary, "--workspace", restored, "evidence", "list", docket_id], timeout=15
+    )) == [evidence]
 
 
 if __name__ == "__main__":

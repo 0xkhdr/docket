@@ -27,7 +27,9 @@ const usage = `Usage: docket [--help]
        docket --workspace DIR jira show|history|refresh DOCKET_ID
        docket --workspace DIR jira diff DOCKET_ID FROM_REVISION TO_REVISION
        docket --workspace DIR jira draft DOCKET_ID SUMMARY
-       docket --workspace DIR mr draft DOCKET_ID
+       docket --workspace DIR mr draft DOCKET_ID [--commit FULL_COMMIT_ID]
+       docket --workspace DIR evidence add DOCKET_ID --description TEXT --outcome OUTCOME --commit FULL_COMMIT_ID
+       docket --workspace DIR evidence list DOCKET_ID
        docket --workspace DIR standup DOCKET_ID --from YYYY-MM-DD --to YYYY-MM-DD
        docket --workspace DIR create --project ID --title TITLE
        docket --workspace DIR list --project ID
@@ -109,9 +111,20 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 				return draftStandup(ctx, s, args[1], start, end)
 			}
 		}
-	case len(args) == 3 && args[0] == "mr" && args[1] == "draft":
-		action = func(ctx context.Context, s *workspace.Store) (any, error) {
-			return draftReport(ctx, s, args[2])
+	case len(args) >= 3 && args[0] == "mr" && args[1] == "draft":
+		f := flag.NewFlagSet("mr draft", flag.ContinueOnError)
+		f.SetOutput(stderr)
+		commit := f.String("commit", "", "full commit ID to compare evidence against")
+		if f.Parse(args[3:]) == nil && f.NArg() == 0 && (*commit == "" || fullCommitID(*commit)) {
+			action = func(ctx context.Context, s *workspace.Store) (any, error) {
+				return draftReport(ctx, s, args[2], *commit)
+			}
+		}
+	case len(args) >= 1 && args[0] == "evidence":
+		var write bool
+		action, write = evidenceCommand(args[1:], stderr)
+		if write {
+			open = workspace.Open
 		}
 	case len(args) >= 1 && args[0] == "jira":
 		var write bool

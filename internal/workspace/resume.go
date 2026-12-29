@@ -24,6 +24,7 @@ WHERE target = ?1 OR target IN (
     UNION ALL SELECT id FROM findings WHERE docket_id = ?1
     UNION ALL SELECT id FROM questions WHERE docket_id = ?1
     UNION ALL SELECT id FROM plan_steps WHERE docket_id = ?1
+    UNION ALL SELECT id FROM evidence WHERE docket_id = ?1
 )
 ORDER BY sequence DESC LIMIT 50`, docketID)
 	if err != nil {

@@ -42,6 +42,20 @@ Propose and revise decisions with `decision propose` and `decision revise`. Use
 from an interactive terminal. The confirmation names the exact revision; accepted
 content cannot be revised.
 
+Record a check you ran and compare it against the commit you are reporting on:
+
+```sh
+./bin/docket --workspace ./my-workspace evidence add DOCKET_ID \
+  --description 'Ran the offline workflow' --outcome passed --commit FULL_COMMIT_ID
+./bin/docket --workspace ./my-workspace evidence list DOCKET_ID
+./bin/docket --workspace ./my-workspace mr draft DOCKET_ID --commit FULL_COMMIT_ID
+```
+
+To associate the result with a requirement, add `--requirement REQUIREMENT_ID`
+and `--expected REQUIREMENT_VERSION`. Reports distinguish stale evidence from
+evidence at the selected revision. Docket records your report; it does not execute
+the check or independently verify the result.
+
 ```sh
 ./bin/docket --workspace ./my-workspace backup ./workspace-backup
 ./bin/docket --workspace ./restored-workspace restore ./workspace-backup

@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/0xkhdr/docket/internal/report"
@@ -43,7 +45,15 @@ type markdownDraft struct {
 	Markdown string `json:"markdown"`
 }
 
-func draftReport(ctx context.Context, s *workspace.Store, docketID string) (any, error) {
+func fullCommitID(s string) bool {
+	if len(s) != 40 && len(s) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(s)
+	return err == nil
+}
+
+func draftReport(ctx context.Context, s *workspace.Store, docketID, commit string) (any, error) {
 	resume, err := s.Resume(ctx, docketID)
 	if err != nil {
 		return nil, err
@@ -53,6 +63,33 @@ func draftReport(ctx context.Context, s *workspace.Store, docketID string) (any,
 		return nil, err
 	}
 	input := report.DraftInput{Summary: report.ChangeSummary{Title: resume.Docket.Title}}
+	if commit != "" {
+		input.Target = report.Target{Kind: report.Commit, Revision: strings.ToLower(commit)}
+	}
+	records, err := s.ListEvidence(ctx, docketID)
+	if err != nil {
+		return nil, err
+	}
+	for _, record := range records {
+		at, err := time.Parse(time.RFC3339Nano, record.ObservedAt)
+		if err != nil {
+			return nil, fmt.Errorf("invalid evidence time: %w", err)
+		}
+		outcome := report.Outcome(record.Outcome)
+		if record.Outcome == workspace.EvidenceNotRun {
+			outcome = report.NotRun
+		}
+		item := report.Evidence{
+			ID: record.ID, Description: record.Details, Source: record.Source,
+			CapturedAt: at, Outcome: outcome, RequirementID: record.RequirementID,
+			Target: report.Target{Kind: report.Commit, Revision: record.Revision},
+			// User-entered results are reports, not checks executed by Docket.
+		}
+		if record.RequirementID != "" {
+			item.RequirementRevision = strconv.FormatInt(record.RequirementVersion, 10)
+		}
+		input.Evidence = append(input.Evidence, item)
+	}
 	for _, req := range requirements {
 		input.Summary.Requirements = append(input.Summary.Requirements, report.Requirement{
 			ID: req.ID, Description: req.Title, Revision: strconv.FormatInt(req.Version, 10),
