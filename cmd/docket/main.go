@@ -45,6 +45,7 @@ const usage = `Usage: docket [--help]
        docket --workspace DIR document recoverable
        docket --workspace DIR backup DESTINATION
        docket --workspace DIR restore BACKUP_DIR
+       docket --workspace DIR verify
        docket --workspace DIR decision propose DOCKET_ID --text TEXT --rationale TEXT
        docket --workspace DIR decision list DOCKET_ID
        docket --workspace DIR decision show DECISION_ID
@@ -100,6 +101,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	markdown := false
 	open := workspace.OpenReadOnly
 	switch args := root.Args(); {
+	case len(args) == 1 && args[0] == "verify":
+		action = func(ctx context.Context, s *workspace.Store) (any, error) {
+			return s.VerifyIntegrity(ctx)
+		}
 	case len(args) >= 2 && (args[0] == "archive" || args[0] == "unarchive" || args[0] == "stage" || args[0] == "flags"):
 		open = workspace.OpenExisting
 		action = lifecycleCommand(args, stderr)

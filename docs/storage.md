@@ -17,3 +17,8 @@ Read-only CLI queries open an existing workspace without initializing or migrati
 Use a local filesystem and keep workspace directories private. Revision files are not a substitute for operating-system isolation from other processes running as the same user. Do not edit or rearrange files under the workspace by hand.
 
 Product tests cover migration, failed commit handling, interrupted publication via an injected transaction failure, and competing CLI writers. The separate storage spike exercises forced process exit. Neither proves durability after power loss or qualifies network filesystems.
+
+Run `docket --workspace DIR verify` to check SQLite integrity, foreign keys,
+and every committed Markdown revision. It opens the workspace read-only and
+lists up to 100 recoverable paths without deleting or promoting them. Run it
+while the workspace is idle for an accurate list of unfinished saves.

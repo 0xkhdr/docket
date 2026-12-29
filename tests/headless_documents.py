@@ -106,6 +106,10 @@ def check(binary, root):
         interrupted.relative_to(root / "workspace").as_posix()
     ]
     assert interrupted.read_text(encoding="utf-8") == "Uncommitted bytes"
+    verification = call("verify")
+    assert verification["revisions_checked"] == 3
+    assert verification["recoverable_paths"] == call("document", "recoverable")
+    assert not verification["recoverable_truncated"]
     staged = call("stage", docket["id"], "--stage", "implementing", "--expected",
                   str(docket["version"]), "--reason", "Ready to implement")
     archived = call("archive", docket["id"], "--expected", str(staged["version"]),
