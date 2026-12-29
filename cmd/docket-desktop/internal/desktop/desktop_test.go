@@ -72,6 +72,23 @@ func TestDesktopSharedWorkspace(t *testing.T) {
 		matches[0].DocketID != docket.ID || matches[1].DocketID != docket.ID {
 		t.Fatalf("desktop search = %v, %v", matches, err)
 	}
+	archived, err := headless.ArchiveDocket(ctx, docket.ID, docket.Version, "Archive from CLI service")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dockets, err := desktop.ListDockets(ctx, project.ID); err != nil || len(dockets) != 0 {
+		t.Fatalf("desktop must hide archived Dockets: %v, %v", dockets, err)
+	}
+	if matches, err := desktop.Search(ctx, "workspace marker"); err != nil || len(matches) != 0 {
+		t.Fatalf("desktop must hide archived search matches: %v, %v", matches, err)
+	}
+	restored, err := headless.RestoreDocket(ctx, docket.ID, archived.Version, "Restore from CLI service")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dockets, err := desktop.ListDockets(ctx, project.ID); err != nil || len(dockets) != 1 || dockets[0] != restored {
+		t.Fatalf("desktop must list restored Docket: %v, %v", dockets, err)
+	}
 }
 
 func TestWailsNamedBinding(t *testing.T) {

@@ -43,3 +43,24 @@ jobs:
           for test in tests/headless_*.py; do
             python3 "$test" "$binary"
           done
+
+  desktop-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Install desktop build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev
+      - name: Test desktop bindings without starting WebKit
+        working-directory: cmd/docket-desktop
+        run: go test -mod=readonly -tags production ./...
+      - name: Build desktop archive and check checksum
+        run: |
+          output=$(bash scripts/package-linux.sh desktop "$RUNNER_TEMP")
+          cd "$output"
+          sha256sum -c ./*.sha256
