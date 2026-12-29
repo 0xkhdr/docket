@@ -128,7 +128,7 @@ func normalizeJiraIssue(in JiraIssueInput) (JiraIssueInput, error) {
 	return in, nil
 }
 
-const jiraSourceSelect = `SELECT d.id, d.project_id, d.title,
+const jiraSourceSelect = `SELECT d.id, d.project_id, d.title, d.stage, d.archived, d.version, d.blocked, d.paused,
     j.instance, j.issue_id, j.latest_seen_updated_at, j.checked_at, j.review_needed,
     s.revision, s.issue_key, s.title, s.status, s.description_adf, s.updated_at, s.captured_at
 FROM jira_sources j JOIN dockets d ON d.id = j.docket_id
@@ -141,6 +141,7 @@ func scanJiraSource(row recordScanner) (JiraSource, error) {
 	var adf string
 	snap := &source.Latest
 	err := row.Scan(&source.Docket.ID, &source.Docket.ProjectID, &source.Docket.Title,
+		&source.Docket.Stage, &source.Docket.Archived, &source.Docket.Version, &source.Docket.Blocked, &source.Docket.Paused,
 		&snap.Instance, &snap.IssueID, &seen, &checked, &source.ReviewNeeded,
 		&snap.Revision, &snap.Key, &snap.Title, &snap.Status, &adf, &updated, &captured)
 	if err != nil {
@@ -206,7 +207,7 @@ AND j.project_id = ? AND j.instance = ? AND j.issue_id = ?`, projectID, in.Insta
 		if !errors.Is(err, sql.ErrNoRows) {
 			return false, err
 		}
-		err = tx.QueryRowContext(ctx, `INSERT INTO dockets
+		err = tx.QueryRowContext(ctx, `INSERT INTO dockets (id, project_id, title)
 SELECT lower(hex(randomblob(16))), id, ? FROM projects WHERE id = ? RETURNING id`, in.Title, projectID).Scan(&docketID)
 		if errors.Is(err, sql.ErrNoRows) {
 			return false, fmt.Errorf("%w: project %q", ErrNotFound, projectID)

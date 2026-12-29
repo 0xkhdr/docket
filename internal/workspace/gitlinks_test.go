@@ -85,7 +85,7 @@ INSERT INTO dockets VALUES ('d', 'p', 'Existing docket');
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if got, err := s.Show(ctx, "d"); err != nil || got != (Docket{ID: "d", ProjectID: "p", Title: "Existing docket"}) {
+	if got, err := s.Show(ctx, "d"); err != nil || got != (Docket{ID: "d", ProjectID: "p", Title: "Existing docket", Stage: "captured", Version: 1}) {
 		t.Fatalf("migrated docket = %+v, %v", got, err)
 	}
 	if _, err := s.GetGitLink(ctx, "p", "d"); !errors.Is(err, ErrNotFound) {

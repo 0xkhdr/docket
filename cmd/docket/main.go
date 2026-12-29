@@ -32,11 +32,14 @@ const usage = `Usage: docket [--help]
        docket --workspace DIR evidence list DOCKET_ID
        docket --workspace DIR standup DOCKET_ID --from YYYY-MM-DD --to YYYY-MM-DD [--markdown]
        docket --workspace DIR create --project ID --title TITLE
-       docket --workspace DIR list --project ID
+       docket --workspace DIR list --project ID [--archived]
+       docket --workspace DIR archive|unarchive DOCKET_ID --expected VERSION --reason TEXT
+       docket --workspace DIR stage DOCKET_ID --stage STAGE --expected VERSION --reason TEXT
+       docket --workspace DIR flags DOCKET_ID --blocked true|false --paused true|false --expected VERSION --reason TEXT
        docket --workspace DIR show ID
        docket --workspace DIR resume DOCKET_ID
        docket --workspace DIR activity DOCKET_ID
-       docket --workspace DIR search QUERY
+       docket --workspace DIR search QUERY [--archived]
        docket --workspace DIR document save ID KIND --expected REVISION
        docket --workspace DIR document read ID KIND
        docket --workspace DIR document recoverable
@@ -97,6 +100,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	markdown := false
 	open := workspace.OpenReadOnly
 	switch args := root.Args(); {
+	case len(args) >= 2 && (args[0] == "archive" || args[0] == "unarchive" || args[0] == "stage" || args[0] == "flags"):
+		open = workspace.OpenExisting
+		action = lifecycleCommand(args, stderr)
 	case len(args) >= 2 && args[0] == "standup":
 		f := flag.NewFlagSet("standup", flag.ContinueOnError)
 		f.SetOutput(stderr)
@@ -189,9 +195,17 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			}
 			return paths, err
 		}
-	case len(args) == 2 && args[0] == "search":
-		action = func(ctx context.Context, s *workspace.Store) (any, error) {
-			return s.Search(ctx, args[1])
+	case len(args) >= 2 && args[0] == "search":
+		f := flag.NewFlagSet("search", flag.ContinueOnError)
+		f.SetOutput(stderr)
+		archived := f.Bool("archived", false, "search archived Dockets only")
+		if f.Parse(args[2:]) == nil && f.NArg() == 0 {
+			action = func(ctx context.Context, s *workspace.Store) (any, error) {
+				if *archived {
+					return s.SearchArchived(ctx, args[1])
+				}
+				return s.Search(ctx, args[1])
+			}
 		}
 	case len(args) == 2 && args[0] == "project" && args[1] == "list":
 		action = func(ctx context.Context, s *workspace.Store) (any, error) { return s.ListProjects(ctx) }
@@ -199,8 +213,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		f := flag.NewFlagSet("list", flag.ContinueOnError)
 		f.SetOutput(stderr)
 		project := f.String("project", "", "project ID")
+		archived := f.Bool("archived", false, "list archived Dockets only")
 		if f.Parse(args[1:]) == nil && f.NArg() == 0 && *project != "" {
-			action = func(ctx context.Context, s *workspace.Store) (any, error) { return s.ListDockets(ctx, *project) }
+			action = func(ctx context.Context, s *workspace.Store) (any, error) {
+				if *archived {
+					return s.ListArchivedDockets(ctx, *project)
+				}
+				return s.ListDockets(ctx, *project)
+			}
 		}
 	case len(args) >= 2 && args[0] == "project" && args[1] == "add":
 		open = workspace.Open
@@ -284,7 +304,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 3
 	case errors.Is(err, workspace.ErrConflict), errors.Is(err, workspace.ErrDecisionConflict),
 		errors.Is(err, workspace.ErrDecisionAccepted), errors.Is(err, workspace.ErrRecordConflict),
-		errors.Is(err, workspace.ErrJiraStale):
+		errors.Is(err, workspace.ErrJiraStale), errors.Is(err, workspace.ErrDocketVersionConflict):
 		return 4
 	default:
 		return 1

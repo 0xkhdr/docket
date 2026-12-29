@@ -25,7 +25,7 @@ var (
 const (
 	databaseName  = "docket.sqlite"
 	applicationID = 0x444f434b // DOCK
-	schemaVersion = 8
+	schemaVersion = 9
 )
 
 type Project struct {
@@ -37,6 +37,11 @@ type Docket struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
 	Title     string `json:"title"`
+	Stage     string `json:"stage"`
+	Archived  bool   `json:"archived"`
+	Version   int    `json:"version"`
+	Blocked   bool   `json:"blocked"`
+	Paused    bool   `json:"paused"`
 }
 
 type Store struct {
@@ -245,6 +250,12 @@ func (s *Store) migrate(ctx context.Context) error {
 		}
 		version = 8
 	}
+	if version == 8 {
+		if _, err := tx.ExecContext(ctx, docketLifecycleSchema+"PRAGMA user_version = 9;"); err != nil {
+			return err
+		}
+		version = 9
+	}
 	if version != schemaVersion {
 		return fmt.Errorf("unsupported schema version %d", version)
 	}
@@ -385,8 +396,8 @@ func (s *Store) Create(ctx context.Context, projectID, title string) (Docket, er
 	}
 	d := Docket{ProjectID: projectID, Title: title}
 	err := s.write(ctx, "docket.create", &d.ID, func(tx *sql.Tx) (bool, error) {
-		err := tx.QueryRowContext(ctx, `INSERT INTO dockets
-SELECT lower(hex(randomblob(16))), id, ? FROM projects WHERE id = ? RETURNING id`, title, projectID).Scan(&d.ID)
+		err := scanDocket(tx.QueryRowContext(ctx, `INSERT INTO dockets (id, project_id, title)
+SELECT lower(hex(randomblob(16))), id, ? FROM projects WHERE id = ? RETURNING `+docketColumns, title, projectID), &d)
 		if errors.Is(err, sql.ErrNoRows) {
 			return false, fmt.Errorf("%w: project %q", ErrNotFound, projectID)
 		}
@@ -397,8 +408,7 @@ SELECT lower(hex(randomblob(16))), id, ? FROM projects WHERE id = ? RETURNING id
 
 func (s *Store) Show(ctx context.Context, id string) (Docket, error) {
 	var d Docket
-	err := s.db.QueryRowContext(ctx, `SELECT id, project_id, title FROM dockets WHERE id = ?`, id).
-		Scan(&d.ID, &d.ProjectID, &d.Title)
+	err := scanDocket(s.db.QueryRowContext(ctx, `SELECT `+docketColumns+` FROM dockets WHERE id = ?`, id), &d)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Docket{}, fmt.Errorf("%w: docket %q", ErrNotFound, id)
 	}

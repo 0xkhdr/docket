@@ -34,8 +34,16 @@ func (s *Store) ListProjects(ctx context.Context) ([]Project, error) {
 }
 
 func (s *Store) ListDockets(ctx context.Context, projectID string) ([]Docket, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, project_id, title FROM dockets
-WHERE project_id = ? ORDER BY title, id`, projectID)
+	return s.listDockets(ctx, projectID, false)
+}
+
+func (s *Store) ListArchivedDockets(ctx context.Context, projectID string) ([]Docket, error) {
+	return s.listDockets(ctx, projectID, true)
+}
+
+func (s *Store) listDockets(ctx context.Context, projectID string, archived bool) ([]Docket, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+docketColumns+` FROM dockets
+WHERE project_id = ? AND archived = ? ORDER BY title, id`, projectID, archived)
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +51,7 @@ WHERE project_id = ? ORDER BY title, id`, projectID)
 	dockets := []Docket{}
 	for rows.Next() {
 		var d Docket
-		if err := rows.Scan(&d.ID, &d.ProjectID, &d.Title); err != nil {
+		if err := scanDocket(rows, &d); err != nil {
 			return nil, err
 		}
 		dockets = append(dockets, d)

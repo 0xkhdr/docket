@@ -106,6 +106,22 @@ def check(binary, root):
         interrupted.relative_to(root / "workspace").as_posix()
     ]
     assert interrupted.read_text(encoding="utf-8") == "Uncommitted bytes"
+    staged = call("stage", docket["id"], "--stage", "implementing", "--expected",
+                  str(docket["version"]), "--reason", "Ready to implement")
+    archived = call("archive", docket["id"], "--expected", str(staged["version"]),
+                    "--reason", "Work paused for later")
+    assert archived["archived"] and archived["stage"] == "implementing"
+    assert call("list", "--project", project["id"]) == []
+    assert call("list", "--project", project["id"], "--archived") == [archived]
+    assert call("search", "offline note") == []
+    assert call("search", "offline note", "--archived")[0]["docket_id"] == docket["id"]
+    assert call("document", "read", *note) == saved
+    call("unarchive", docket["id"], "--expected", str(staged["version"]),
+         "--reason", "Stale restore", code=4)
+    restored = call("unarchive", docket["id"], "--expected", str(archived["version"]),
+                    "--reason", "Work resumed")
+    assert not restored["archived"] and restored["stage"] == "implementing"
+    assert call("list", "--project", project["id"]) == [restored]
 
 
 if __name__ == "__main__":

@@ -27,6 +27,15 @@ type SearchResult struct {
 // alongside document publication. Searches with few matches can scan the whole
 // workspace; each body read is verified and bounded by MaxDocumentBytes.
 func (s *Store) Search(ctx context.Context, query string) ([]SearchResult, error) {
+	return s.search(ctx, query, false)
+}
+
+// SearchArchived matches only archived Dockets and their current documents.
+func (s *Store) SearchArchived(ctx context.Context, query string) ([]SearchResult, error) {
+	return s.search(ctx, query, true)
+}
+
+func (s *Store) search(ctx context.Context, query string, archived bool) ([]SearchResult, error) {
 	if len(query) > MaxSearchQueryBytes || !utf8.ValidString(query) {
 		return nil, fmt.Errorf("%w: search query must be UTF-8 and at most %d bytes", ErrInvalid, MaxSearchQueryBytes)
 	}
@@ -44,10 +53,11 @@ func (s *Store) Search(ctx context.Context, query string) ([]SearchResult, error
 	defer tx.Rollback()
 	rows, err := tx.QueryContext(ctx, `
 SELECT id AS docket_id, title, '' AS kind FROM dockets
+WHERE archived = ?1
 UNION ALL
 SELECT docket_id, title, kind FROM documents JOIN dockets ON dockets.id = documents.docket_id
-WHERE kind IN ('note', 'spec')
-ORDER BY docket_id, kind`)
+WHERE archived = ?1 AND kind IN ('note', 'spec')
+ORDER BY docket_id, kind`, archived)
 	if err != nil {
 		return nil, err
 	}

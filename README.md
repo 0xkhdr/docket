@@ -29,6 +29,10 @@ The same commands support `spec` documents. Use the last read revision for an ed
 
 Use `project list`, `list --project PROJECT_ID`, and `search 'query'` with the same workspace flag. Search checks titles and current documents for case-insensitive literal matches; it scans local content without an index.
 
+Use `stage`, `flags`, `archive`, and `unarchive` with the current Docket
+version from `show`. Archive hides the Docket from ordinary lists and search
+without deleting its history. Use `--archived` to browse archived Dockets.
+
 `git status PROJECT_ID` reports local Git branch or detached state and changed
 paths for a registered project. It requires system Git and a supported local
 worktree; it does not contact remotes or change the repository. The output is
