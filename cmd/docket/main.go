@@ -46,6 +46,7 @@ const usage = `Usage: docket [--help]
        docket --workspace DIR backup DESTINATION
        docket --workspace DIR restore BACKUP_DIR
        docket --workspace DIR verify
+       docket --workspace DIR export DOCKET_ID
        docket --workspace DIR decision propose DOCKET_ID --text TEXT --rationale TEXT
        docket --workspace DIR decision list DOCKET_ID
        docket --workspace DIR decision show DECISION_ID
@@ -101,6 +102,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	markdown := false
 	open := workspace.OpenReadOnly
 	switch args := root.Args(); {
+	case len(args) == 2 && args[0] == "export":
+		markdown = true
+		action = func(ctx context.Context, s *workspace.Store) (any, error) {
+			return exportDocket(ctx, s, args[1])
+		}
 	case len(args) == 1 && args[0] == "verify":
 		action = func(ctx context.Context, s *workspace.Store) (any, error) {
 			return s.VerifyIntegrity(ctx)

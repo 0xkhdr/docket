@@ -97,6 +97,12 @@ def check(binary, root):
     saved = json.loads(winner.stdout)
     assert saved["revision"] == 3 and saved["body"] == body
     assert call("document", "read", *note) == saved
+    spec = "<script>literal export marker</script>"
+    call("document", "save", docket["id"], "spec", "--expected", "0", body=spec.encode())
+    export = subprocess.check_output(prefix + ["export", docket["id"]], text=True, timeout=15)
+    assert "## Note" in export and body.strip() in export
+    assert "## Specification" in export and f"    {spec}" in export
+    assert "Preserve spaces and café." not in export
     assert call("document", "recoverable") == []
     documents = root / "workspace" / "documents"
     committed = next(documents.rglob("body.md"))
@@ -107,7 +113,7 @@ def check(binary, root):
     ]
     assert interrupted.read_text(encoding="utf-8") == "Uncommitted bytes"
     verification = call("verify")
-    assert verification["revisions_checked"] == 3
+    assert verification["revisions_checked"] == 4
     assert verification["recoverable_paths"] == call("document", "recoverable")
     assert not verification["recoverable_truncated"]
     staged = call("stage", docket["id"], "--stage", "implementing", "--expected",

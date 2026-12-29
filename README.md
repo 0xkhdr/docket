@@ -63,6 +63,10 @@ the check or independently verify the result.
 Add `--markdown` to `mr draft` or `standup` to emit editable Markdown on
 stdout instead of JSON. Docket does not publish either draft.
 
+`docket --workspace DIR export DOCKET_ID` prints a shareable Markdown export
+of the Docket's current note and specification. Review the content before
+sharing it. Use `backup` instead when you need a restorable copy of history.
+
 ```sh
 ./bin/docket --workspace ./my-workspace backup ./workspace-backup
 ./bin/docket --workspace ./restored-workspace restore ./workspace-backup
