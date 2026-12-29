@@ -59,6 +59,11 @@ func TestReadOnlyProjectSession(t *testing.T) {
 	if len(want) != 0 {
 		t.Fatalf("missing tools: %v", want)
 	}
+	if result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: saveNoteTool, Arguments: saveNoteInput{
+		DocketID: first.ID, ExpectedRevision: 1, Body: "denied", IdempotencyKey: "test",
+	}}); err == nil && (result == nil || !result.IsError) {
+		t.Fatal("read-only session accepted a note save")
+	}
 
 	call := func(name string, args map[string]any) *mcp.CallToolResult {
 		t.Helper()

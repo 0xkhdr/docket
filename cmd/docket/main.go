@@ -21,7 +21,7 @@ const usage = `Usage: docket [--help]
        docket --workspace DIR git status PROJECT_ID
        docket --workspace DIR branch link DOCKET_ID
        docket --workspace DIR branch show DOCKET_ID
-       docket --workspace DIR mcp serve --project ID
+       docket --workspace DIR mcp serve --project ID [--contributor --actor ID]
        docket --workspace DIR jira search JQL
        docket --workspace DIR jira import PROJECT_ID ISSUE
        docket --workspace DIR jira show|history|refresh DOCKET_ID
@@ -76,13 +76,16 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		f := flag.NewFlagSet("mcp serve", flag.ContinueOnError)
 		f.SetOutput(stderr)
 		project := f.String("project", "", "project ID")
+		contributor := f.Bool("contributor", false, "enable project-scoped note contributions")
+		actor := f.String("actor", "", "contributor audit identity")
 		if f.Parse(rest[2:]) != nil || f.NArg() != 0 || *dir == "" || *project == "" {
 			fmt.Fprintln(stderr, "docket: MCP requires --workspace DIR and --project ID")
 			return 2
 		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 		defer stop()
-		if err := docketmcp.ServeStdio(ctx, *dir, *project); err != nil && ctx.Err() == nil {
+		if err := docketmcp.ServeStdio(ctx, *dir, *project,
+			docketmcp.Config{Contributor: *contributor, ActorID: *actor}); err != nil && ctx.Err() == nil {
 			fmt.Fprintln(stderr, "docket:", err)
 			return 1
 		}
@@ -146,7 +149,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return observeProject(ctx, s, args[2])
 		}
 	case len(args) == 2 && args[0] == "backup":
-		open = workspace.Open
+		open = workspace.OpenExisting
 		action = func(ctx context.Context, s *workspace.Store) (any, error) {
 			return map[string]string{"destination": args[1]}, s.Backup(ctx, args[1])
 		}

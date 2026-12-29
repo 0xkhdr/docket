@@ -54,31 +54,35 @@ func (s *Store) SaveDocument(ctx context.Context, docketID, kind string, expecte
 	// BEGIN IMMEDIATE serializes publication with other processes using this
 	// workspace, including recovery inspection and migrations.
 	err := s.write(ctx, "document."+kind+".save", &docketID, func(tx *sql.Tx) (bool, error) {
-		var current int
-		err := tx.QueryRowContext(ctx, `SELECT COALESCE(documents.revision, 0)
-FROM dockets LEFT JOIN documents ON documents.docket_id = dockets.id AND documents.kind = ?
-WHERE dockets.id = ?`, kind, docketID).Scan(&current)
-		if errors.Is(err, sql.ErrNoRows) {
-			return false, fmt.Errorf("%w: docket %q", ErrNotFound, docketID)
-		}
-		if err != nil {
-			return false, err
-		}
-		if current != expected {
-			return false, fmt.Errorf("%w: expected %d, current %d", ErrConflict, expected, current)
-		}
-		if current > 0 {
-			if _, err := s.readDocument(ctx, tx, docketID, kind); err != nil {
-				return false, err
-			}
-		}
-		d.Revision = current + 1
-		return true, s.commitDocumentRevision(ctx, tx, d)
+		return true, s.saveDocumentRevision(ctx, tx, &d, expected)
 	})
 	if err != nil {
 		return Document{}, err
 	}
 	return d, nil
+}
+
+func (s *Store) saveDocumentRevision(ctx context.Context, tx *sql.Tx, d *Document, expected int) error {
+	var current int
+	err := tx.QueryRowContext(ctx, `SELECT COALESCE(documents.revision, 0)
+FROM dockets LEFT JOIN documents ON documents.docket_id = dockets.id AND documents.kind = ?
+WHERE dockets.id = ?`, d.Kind, d.DocketID).Scan(&current)
+	if errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("%w: docket %q", ErrNotFound, d.DocketID)
+	}
+	if err != nil {
+		return err
+	}
+	if current != expected {
+		return fmt.Errorf("%w: expected %d, current %d", ErrConflict, expected, current)
+	}
+	if current > 0 {
+		if _, err := s.readDocument(ctx, tx, d.DocketID, d.Kind); err != nil {
+			return err
+		}
+	}
+	d.Revision = current + 1
+	return s.commitDocumentRevision(ctx, tx, *d)
 }
 
 func (s *Store) commitDocumentRevision(ctx context.Context, tx *sql.Tx, d Document) error {

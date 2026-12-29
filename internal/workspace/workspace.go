@@ -25,7 +25,7 @@ var (
 const (
 	databaseName  = "docket.sqlite"
 	applicationID = 0x444f434b // DOCK
-	schemaVersion = 6
+	schemaVersion = 7
 )
 
 type Project struct {
@@ -75,20 +75,29 @@ func Open(ctx context.Context, root string) (*Store, error) {
 // OpenReadOnly opens an existing, current workspace without initializing or
 // migrating it or reserving a writer.
 func OpenReadOnly(ctx context.Context, root string) (*Store, error) {
+	return openCurrent(ctx, root, "ro")
+}
+
+// OpenExisting opens a current workspace for writes without initializing or migrating it.
+func OpenExisting(ctx context.Context, root string) (*Store, error) {
+	return openCurrent(ctx, root, "rw")
+}
+
+func openCurrent(ctx context.Context, root, mode string) (*Store, error) {
 	root, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
 	}
-	s, err := openDatabase(root, "ro")
+	s, err := openDatabase(root, mode)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("%w: workspace database: %w", ErrNotFound, err)
 	}
 	if err != nil {
 		return nil, err
 	}
-	if err := s.validateReadOnly(ctx); err != nil {
+	if err := s.validateCurrent(ctx); err != nil {
 		s.Close()
-		return nil, fmt.Errorf("open workspace read-only: %w", err)
+		return nil, fmt.Errorf("open existing workspace: %w", err)
 	}
 	return s, nil
 }
@@ -122,7 +131,7 @@ func openDatabase(root, mode string) (*Store, error) {
 
 func (s *Store) Close() error { return s.db.Close() }
 
-func (s *Store) validateReadOnly(ctx context.Context) error {
+func (s *Store) validateCurrent(ctx context.Context) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -223,6 +232,12 @@ func (s *Store) migrate(ctx context.Context) error {
 			return err
 		}
 		version = 6
+	}
+	if version == 6 {
+		if _, err := tx.ExecContext(ctx, contributionSchema+"PRAGMA user_version = 7;"); err != nil {
+			return err
+		}
+		version = 7
 	}
 	if version != schemaVersion {
 		return fmt.Errorf("unsupported schema version %d", version)
@@ -385,6 +400,23 @@ func (s *Store) Show(ctx context.Context, id string) (Docket, error) {
 }
 
 func (s *Store) write(ctx context.Context, action string, target *string, mutate func(*sql.Tx) (bool, error)) error {
+	return s.transact(ctx, func(tx *sql.Tx) error {
+		changed, err := mutate(tx)
+		if err == nil && changed {
+			_, err = recordActivity(ctx, tx, action, *target)
+		}
+		return err
+	})
+}
+
+func recordActivity(ctx context.Context, tx *sql.Tx, action, target string) (int64, error) {
+	var sequence int64
+	err := tx.QueryRowContext(ctx, `INSERT INTO activity(action,target,occurred_at) VALUES (?,?,?)
+RETURNING sequence`, action, target, time.Now().UTC().Format(time.RFC3339Nano)).Scan(&sequence)
+	return sequence, err
+}
+
+func (s *Store) transact(ctx context.Context, mutate func(*sql.Tx) error) error {
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return err
@@ -395,15 +427,8 @@ func (s *Store) write(ctx context.Context, action string, target *string, mutate
 		return err
 	}
 	defer tx.Rollback()
-	changed, err := mutate(tx)
-	if err != nil {
+	if err := mutate(tx); err != nil {
 		return err
-	}
-	if changed {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO activity(action,target,occurred_at) VALUES (?,?,?)`,
-			action, *target, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
-			return err
-		}
 	}
 	if err := tx.Commit(); err != nil {
 		// A failed SQLite COMMIT can leave the transaction open. database/sql

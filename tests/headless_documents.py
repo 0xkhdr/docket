@@ -23,7 +23,9 @@ def check(binary, root):
         return json.loads(result.stdout)
 
     call("show", "unknown", code=3)
+    call("backup", str(root / "missing-source-backup"), code=3)
     assert not (root / "workspace").exists()
+    assert not (root / "missing-source-backup").exists()
     repo = root / "local repo"
     subprocess.run(["git", "init", "--initial-branch=main", str(repo)], check=True, capture_output=True, timeout=15)
     (repo / "café.txt").write_text("untracked", encoding="utf-8")

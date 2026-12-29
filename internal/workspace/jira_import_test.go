@@ -210,7 +210,7 @@ INSERT INTO dockets VALUES ('local', 'existing', 'Preexisting docket');`, applic
 	s, err := Open(ctx, root)
 	mustRecord(t, err)
 	defer s.Close()
-	assertJiraCount(t, s, `PRAGMA user_version`, 6)
+	assertJiraCount(t, s, `PRAGMA user_version`, schemaVersion)
 	d, err := s.Show(ctx, "local")
 	mustRecord(t, err)
 	if d.Title != "Preexisting docket" {
