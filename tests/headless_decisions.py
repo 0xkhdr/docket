@@ -72,6 +72,10 @@ def check(binary, root):
     assert "Choose B" in draft and "Preserve notes" in draft
     assert "unknown" in draft.lower()
     assert draft == call("mr", "draft", docket_id)["markdown"]
+    markdown = subprocess.check_output(
+        prefix + ["mr", "draft", docket_id, "--markdown"], text=True, timeout=15
+    )
+    assert markdown.rstrip("\n") == draft.rstrip("\n")
     commit = "a" * 40
     evidence = call(
         "evidence", "add", docket_id, "--description", "Ran the offline check",

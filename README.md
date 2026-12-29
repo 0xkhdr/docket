@@ -56,6 +56,9 @@ and `--expected REQUIREMENT_VERSION`. Reports distinguish stale evidence from
 evidence at the selected revision. Docket records your report; it does not execute
 the check or independently verify the result.
 
+Add `--markdown` to `mr draft` or `standup` to emit editable Markdown on
+stdout instead of JSON. Docket does not publish either draft.
+
 ```sh
 ./bin/docket --workspace ./my-workspace backup ./workspace-backup
 ./bin/docket --workspace ./restored-workspace restore ./workspace-backup

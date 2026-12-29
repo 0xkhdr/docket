@@ -27,10 +27,10 @@ const usage = `Usage: docket [--help]
        docket --workspace DIR jira show|history|refresh DOCKET_ID
        docket --workspace DIR jira diff DOCKET_ID FROM_REVISION TO_REVISION
        docket --workspace DIR jira draft DOCKET_ID SUMMARY
-       docket --workspace DIR mr draft DOCKET_ID [--commit FULL_COMMIT_ID]
+       docket --workspace DIR mr draft DOCKET_ID [--commit FULL_COMMIT_ID] [--markdown]
        docket --workspace DIR evidence add DOCKET_ID --description TEXT --outcome OUTCOME --commit FULL_COMMIT_ID
        docket --workspace DIR evidence list DOCKET_ID
-       docket --workspace DIR standup DOCKET_ID --from YYYY-MM-DD --to YYYY-MM-DD
+       docket --workspace DIR standup DOCKET_ID --from YYYY-MM-DD --to YYYY-MM-DD [--markdown]
        docket --workspace DIR create --project ID --title TITLE
        docket --workspace DIR list --project ID
        docket --workspace DIR show ID
@@ -94,6 +94,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 0
 	}
 	var action func(context.Context, *workspace.Store) (any, error)
+	markdown := false
 	open := workspace.OpenReadOnly
 	switch args := root.Args(); {
 	case len(args) >= 2 && args[0] == "standup":
@@ -101,6 +102,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		f.SetOutput(stderr)
 		from := f.String("from", "", "inclusive UTC date")
 		to := f.String("to", "", "exclusive UTC date")
+		f.BoolVar(&markdown, "markdown", false, "output editable Markdown instead of JSON")
 		if f.Parse(args[2:]) != nil || f.NArg() != 0 {
 			break
 		}
@@ -115,6 +117,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		f := flag.NewFlagSet("mr draft", flag.ContinueOnError)
 		f.SetOutput(stderr)
 		commit := f.String("commit", "", "full commit ID to compare evidence against")
+		f.BoolVar(&markdown, "markdown", false, "output editable Markdown instead of JSON")
 		if f.Parse(args[3:]) == nil && f.NArg() == 0 && (*commit == "" || fullCommitID(*commit)) {
 			action = func(ctx context.Context, s *workspace.Store) (any, error) {
 				return draftReport(ctx, s, args[2], *commit)
@@ -263,7 +266,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		var result any
 		result, err = action(ctx, s)
 		if err == nil {
-			err = json.NewEncoder(stdout).Encode(result)
+			if draft, ok := result.(markdownDraft); markdown && ok {
+				_, err = fmt.Fprintln(stdout, draft.Markdown)
+			} else {
+				err = json.NewEncoder(stdout).Encode(result)
+			}
 		}
 	}
 	if err == nil {
