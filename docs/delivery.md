@@ -8,7 +8,7 @@ The [product specification](Docket%20-%20Product%20Specification%20and%20Impleme
 | M1 — Offline local slice | Create and list project/Docket; save a note or spec; restart and read the same IDs and content through CLI and desktop. Search local titles and current document bodies. Reject stale edits and exercise migration. | Headless acceptance passes. The desktop module builds and its shared-storage tests pass with GTK4 and GTK3. The graphical walkthrough remains blocked. |
 | M2 — Engineering workflow | Persist requirements, findings, questions, decisions and plan steps; record activity; accept decisions only through a trusted human interface; resume with blockers and next action; back up and restore in a separate directory and rebuild search. | Headless engineering records, decision approval, resume, activity and separate-directory restore pass. Search scans canonical content and has no index to rebuild. M1 desktop validation remains open. |
 | M3 — Git and frameworks | Prove read-only Git and safe resume on dirty, detached and linked worktrees; preserve unusual paths; demonstrate Generic and Laravel classification and branch/evidence links. | Pending M1–M2 |
-| M4 — Jira | One supported Jira deployment; read-only import and refresh with dedup, source diffs, review-needed flag, offline behavior and manually publishable drafts. | Fixture-tested Cloud adapter and local snapshot workflow; live site, user-facing diff and update draft remain open. |
+| M4 — Jira | One supported Jira deployment; read-only import and refresh with dedup, source diffs, review-needed flag, offline behavior and manually publishable drafts. | Cloud adapter tested against fixtures. Offline diff and manual draft are available. Live validation is deferred until credentials are available; it is not a dependency of manual tasks. |
 | M5 — MCP | Scoped read by default; opt-in contribution; automated scope, stale revision and denial checks plus a real-client walkthrough. Agents cannot approve, publish or access arbitrary files, commands or credentials. | Product stdio read tools tested in Codex CLI with a synthetic workspace. Contributor workflow, resources and prompts are pending. |
 | M6 — Reports | Deterministic, editable Markdown drafts based on attributed evidence. Surface stale, unknown and not-run verification; demonstrate on Laravel and a generic repo. No automatic publication. | Local MR draft renders recorded requirements and decisions. Persisted evidence, standup, and real walkthroughs are pending. |
 | M7 — Release | Demonstrate the complete workflow on a real task, confirm backup/recovery and trust boundaries, and install verified packages on the supported Linux platform. Complete the specification's acceptance checklist and license review. | Pending M1–M6 |
@@ -77,3 +77,9 @@ For each stage, record the commands and end-to-end workflows actually exercised,
 
 See [engineering workflow delivery sequence](engineering-workflow.md) for the M2 implementation order and approval boundary.
 See [release validation record](validation.md) for manual checks and environment requirements.
+
+The next acceptance walkthrough starts with `docket create`, not an imported
+issue. It must run without Jira configuration or network access: create a task,
+record requirements and a plan, resume, record verification evidence, generate a
+draft, and restore the workspace. Continue the separate desktop CI check in
+parallel. Deferring live Jira validation does not mark the integration accepted.
