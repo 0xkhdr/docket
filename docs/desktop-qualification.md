@@ -1,0 +1,53 @@
+# Desktop architecture and qualification
+
+**Recommendation:** Keep the existing Wails shell until a clean graphical
+Ubuntu VM can test it. The development laptop is no longer the desktop
+release reference. It remains useful for optional compatibility reports.
+
+## Reproducible reference environment
+
+1. Provision a disposable Ubuntu 24.04 Desktop amd64 VM from a recorded image
+   revision. Use its stock kernel, graphical session, and security policies.
+   Record image checksum, package versions, Go version, display backend, and
+   Docket commit. Pin the base for reproducibility and refresh it deliberately
+   to test security updates.
+2. Build the separate headless and GTK4 desktop archives in hosted CI; install
+   those exact artifacts in the VM and verify their checksums. The runtime VM
+   should not need a compiler, Go, or GTK development headers.
+3. Run the native WebKit probe in the graphical user session before running
+   Docket. The current hosted Xvfb runner's UID-map error is not evidence
+   against Docket or Wails. Preserve sandboxing in the VM. Build the probe
+   alongside the archives or on a separate build host, so the runtime VM
+   only needs runtime packages.
+4. Use a fresh workspace with synthetic data. Require visible rendering and
+   working frontend bindings, then create a project and Docket, save a note,
+   reopen it after restart, change it from the CLI, and verify that an older
+   desktop draft is rejected and stays in the editor. Exercise search and
+   record the display backend rather than claiming support for every backend.
+5. Once the manual baseline passes, automate the same contract on a private,
+   disposable runner using AT-SPI or equivalent desktop accessibility tooling.
+   Browser-only tests help validate the frontend but do not qualify Wails
+   bindings or the native window. Keep this
+   separate from pull-request builds. Never run untrusted fork jobs on a
+   privileged or persistent self-hosted runner.
+
+## Keep or replace the shell
+
+- **Keep Wails/GTK4** if the stock VM passes the packaged workflow. Keep
+  workspace and permission rules in Go; the desktop shell should only render
+  state and call narrow services. Improve the frontend incrementally, rather
+  than rewriting working bindings and storage.
+- **Evaluate a replacement only if** the required Linux runtime still fails
+  on a clean, supported VM and the failure cannot be resolved with supported
+  configuration or dependency updates. A time-boxed Electron prototype can
+  compare a bundled Chromium runtime on the same VM and run the same acceptance
+  contract. Bundling Chromium changes the dependency and update burden; it
+  does not eliminate Linux runtime dependencies or sandbox qualification.
+- If a prototype wins, replace only the desktop adapter. Keep CLI, MCP, the
+  Go workspace, and the storage format. Use a narrow local IPC boundary, no
+  arbitrary shell/file API, no remote renderer content, and a sandboxed renderer.
+  Qualify installation, restart, stale edits, accessibility and update policy
+  before switching.
+
+No VM has been provisioned and no shell replacement has been approved by
+this document. A passing archive build is not graphical acceptance.

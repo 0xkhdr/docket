@@ -77,6 +77,7 @@ For each stage, record the commands and end-to-end workflows actually exercised,
 
 See [engineering workflow delivery sequence](engineering-workflow.md) for the M2 implementation order and approval boundary.
 See [release validation record](validation.md) for manual checks and environment requirements.
+See [desktop architecture and qualification](desktop-qualification.md) for the reproducible environment and shell replacement criteria.
 
 The next acceptance walkthrough starts with `docket create`, not an imported
 issue. It must run without Jira configuration or network access: create a task,
