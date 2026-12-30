@@ -77,3 +77,23 @@ the native window visibly says **Native WebKit loaded**, then run the
 using the extracted executables. Record build commit, image revision, display
 backend, probe output, and the outcome of each walkthrough step. No software
 needs to be installed on the development laptop.
+
+## First clean KVM result
+
+The signed Ubuntu 24.04.4 Desktop amd64 ISO passed checksum verification and
+booted into the live desktop under KVM with no host disks attached. The guest
+reported kernel `6.17.0-14-generic`, X11, GTK `4.14.5+ds-0ubuntu0.7`,
+WebKitGTK `2.50.4-0ubuntu0.24.04.1`, and Bubblewrap `0.9.0-1ubuntu0.1`.
+
+The standalone Bubblewrap preflight failed with `Creating new namespace
+failed: Permission denied`. Running the native WebKit probe separately
+confirmed that WebKit's own Bubblewrap call was also denied and its D-Bus
+proxy could not launch. This is a clean-guest failure below Wails, not a
+packaged Docket interaction result. No guest or host security policies were
+changed.
+
+The next qualification step is to identify the denying policy from guest
+kernel audit logs, then evaluate supported Ubuntu packaging and an
+application-specific policy if needed. Do not disable the WebKit sandbox or
+relax system-wide user-namespace restrictions. Reassess the desktop shell only
+after comparing supported installation paths, not merely unpacked binaries.
