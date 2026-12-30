@@ -51,3 +51,29 @@ release reference. It remains useful for optional compatibility reports.
 
 No VM has been provisioned and no shell replacement has been approved by
 this document. A passing archive build is not graphical acceptance.
+
+## VM handoff
+
+Prepare the following from a single committed revision on an approved Ubuntu
+24.04 build host: the two archives and SHA-256 sidecars from
+`scripts/package-linux.sh`, and the native probe binary:
+
+```sh
+cc -Wall -Wextra -Werror spikes/desktop/native/webkit-probe.c \
+  -o bin/docket-native-webkit-probe $(pkg-config --cflags --libs gtk4 webkitgtk-6.0)
+```
+
+Transfer them through an approved private channel. This repository is public;
+the build workflow intentionally does not upload qualification binaries as
+public artifacts. If using a hosted CI build, transfer the outputs only by an
+approved artifact mechanism, then use those exact bytes for qualification.
+
+On a fresh Ubuntu 24.04 Desktop VM, supply the runtime packages `libgtk-4-1`,
+`libwebkitgtk-6.0-4`, and `bubblewrap` from the distribution. In the logged-in
+graphical session, verify the archive checksums before extracting. Run
+`bash scripts/desktop-vm-preflight.sh ./docket-native-webkit-probe`; confirm
+the native window visibly says **Native WebKit loaded**, then run the
+[desktop/CLI walkthrough](../cmd/docket-desktop/README.md#check-desktop-and-cli-interoperability)
+using the extracted executables. Record build commit, image revision, display
+backend, probe output, and the outcome of each walkthrough step. No software
+needs to be installed on the development laptop.
