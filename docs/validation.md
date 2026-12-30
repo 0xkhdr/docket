@@ -33,6 +33,17 @@ fixture: the CLI records a reported check against that commit, labels it
 current for that target, and labels it stale for the preceding commit. This
 complements, but does not replace, the upstream Laravel walkthrough.
 
+### Desktop diagnostic follow-up
+
+The instrumented native probe was compiled with `-Wall -Wextra -Werror`
+and run from the agent terminal on the existing session bus, once with
+`GDK_BACKEND=wayland` and once with `GDK_BACKEND=x11`. It reported
+`GdkWaylandDisplay` and `GdkX11Display`, respectively. Neither run emitted a
+load-start, load-failure, or web-process termination event before the deadline.
+That narrows the failure to before the first observed page-load event, but does
+not establish why. The next diagnostic is early WebKit child startup and IPC
+on the logged-in session, before pursuing rendering or changing drivers.
+
 ## Manual engineering walkthrough
 
 On Ubuntu 24.04 amd64 at `8d9e715`, the validation task was to check Docket's
