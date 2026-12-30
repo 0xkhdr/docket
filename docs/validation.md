@@ -16,6 +16,23 @@ platform, artifact, and workflow for each manual check.
 Never use a production credential or confidential issue as a test fixture.
 Do not weaken app or OS sandbox settings to make a release check pass.
 
+## Owner inputs before full release
+
+1. **Desktop:** Provide or approve a graphical Ubuntu environment that can run
+   WebKit with its sandbox enabled. The Docket team can run the walkthrough;
+   the owner does not need to run it.
+2. **Jira:** When ready, confirm the deployment and supply read-only credentials
+   locally for one non-sensitive test issue. Alternatively, explicitly defer
+   Jira acceptance from a manual-first release. Never paste credentials into
+   the project or conversation.
+3. **Distribution:** Choose the license and release channel. Approve release
+   separately after the checks pass; development-branch pushes are not release approval.
+
+The headless Git acceptance test covers a committed route in a Laravel-shaped
+fixture: the CLI records a reported check against that commit, labels it
+current for that target, and labels it stale for the preceding commit. This
+complements, but does not replace, the upstream Laravel walkthrough.
+
 ## Manual engineering walkthrough
 
 On Ubuntu 24.04 amd64 at `8d9e715`, the validation task was to check Docket's

@@ -51,8 +51,24 @@ def check(binary, root):
     assert call("resume", docket["id"])["git_link"] == link
     assert before == (index.read_bytes(), index.stat().st_mtime_ns)
 
+    # Record a check against a commit that actually contains the classified
+    # files, rather than attaching a dirty-tree result to the previous HEAD.
+    git("-C", str(linked), "add", "composer.json", "routes")
+    git("-C", str(linked), "-c", "user.name=Docket Test",
+        "-c", "user.email=docket@example.invalid", "commit", "-m", "Add route fixture")
+    revision = git("-C", str(linked), "rev-parse", "HEAD").decode().strip()
+    assert git("-C", str(linked), "show", f"{revision}:routes/révision\nroute.php") == b"<?php\n"
+    assert not call("git", "status", project["id"])["dirty"]
+    call("evidence", "add", docket["id"], "--description", "Checked committed route fixture content",
+         "--outcome", "passed", "--commit", revision)
+    draft = call("mr", "draft", docket["id"], "--commit", revision)["markdown"]
+    assert "Current revision" in draft and "Reported pass" in draft and revision in draft
+    previous = git("-C", str(linked), "rev-parse", "HEAD^").decode().strip()
+    assert "Stale" in call("mr", "draft", docket["id"], "--commit", previous)["markdown"]
+
     # Detach only the disposable fixture; Docket must not change the saved link.
     git("-C", str(linked), "switch", "--detach")
+    (linked / "scratch.txt").write_text("dirty detached fixture", encoding="utf-8")
     observed = call("git", "status", project["id"])
     assert observed["detached"] and observed["dirty"] and observed["branch"] == ""
     call("branch", "link", docket["id"], code=2)
