@@ -139,3 +139,18 @@ does change policy for other callers of Bubblewrap on the same system.
 Do not make it a default Docket installation requirement without a
 distribution support and security review. A test in the disposable VM would
 diagnose compatibility only, not qualify a stock Ubuntu deployment.
+
+### Electron comparison
+
+The official Electron `45.8.3` Linux amd64 archive passed its published
+SHA-256 check on the host and again in the installed Ubuntu guest. The unpacked
+runtime aborted before opening a window: it found `chrome-sandbox`, but the
+setuid helper was not configured for this unprivileged installation. The
+probe did not render, and no renderer-readiness event was observed.
+
+This result rules out the unpacked Electron archive as a drop-in fix on the
+tested stock guest. It does not rule out an explicitly reviewed installer
+or other supported packaging. No setuid helper, AppArmor exemption, or
+sandbox-disabling switch was used. Before porting the desktop to Electron,
+compare either a supported sandboxed installation path or a minimal native
+GTK UI that does not depend on a browser engine.
