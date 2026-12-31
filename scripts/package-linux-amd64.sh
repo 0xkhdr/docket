@@ -70,7 +70,7 @@ mkdir -- "$tmp/cli" "$tmp/gtk4"
 (
     cd "$tmp/src"
     CGO_ENABLED=0 go build -mod=readonly -trimpath -buildvcs=false -o "$tmp/cli/docket" ./cmd/docket
-    CGO_ENABLED=1 go build -mod=readonly -trimpath -buildvcs=false -o "$tmp/gtk4/docket-gtk" ./cmd/docket-gtk
+    CGO_ENABLED=1 go build -mod=readonly -tags gtk -trimpath -buildvcs=false -o "$tmp/gtk4/docket-gtk" ./cmd/docket-gtk
 )
 readelf -l -d "$tmp/cli/docket" > "$tmp/cli.elf"
 if grep -Eq 'INTERP|NEEDED' "$tmp/cli.elf"; then
