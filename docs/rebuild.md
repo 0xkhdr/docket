@@ -1,0 +1,54 @@
+# Docket rebuild plan
+
+`docket/rebuild` starts from `main` (`d3a631b`). The implementation reference
+stays at `a855d40`; use it for product intent, test ideas, and failure reports,
+not as an implementation base. The [product specification at the pinned
+reference](https://github.com/0xkhdr/docket/blob/a855d40da100d9d407532b7e010dce4f9b79a11b/docs/Docket%20-%20Product%20Specification%20and%20Implementation%20Plan.md)
+is the baseline. To read it offline from a clone containing that commit:
+
+```sh
+git show 'a855d40:docs/Docket - Product Specification and Implementation Plan.md'
+```
+
+## Scope decisions
+
+- The release starts with capture through completion of a manual task. Git,
+  Jira, and agent access must not be required. A completed plan step, a commit,
+  and a recorded verification result are different facts.
+- One Go core owns workspace operations. SQLite owns structured metadata,
+  revision pointers, and audit; immutable Markdown owns document bodies.
+  Search is derived. Start with literal search before adding a persistent index.
+- Native GTK4 replaces the Wails/frontend proposal for desktop qualification.
+  Prior rendering, typing, and search results do not establish save/restart
+  interoperability. Neither WebKitGTK nor unpacked Electron qualified on the
+  installed guest; don't weaken its sandbox policy.
+- Codex CLI is the first MCP client. Launch on stdio with explicit project
+  scope, read-only by default. Contributions are opt-in, bounded, and audited.
+  MCP has no approval, arbitrary filesystem, shell, or publication tools.
+- Keep Jira optional and read-only. Live Jira and hosting metadata are not
+  offline release gates. Direct provider writes, additional adapters, native
+  AI, agent launching, and cross-device collaboration are follow-ups.
+- Reports are local drafts, never published automatically. Target Apache-2.0
+  and checksummed Linux amd64 GitHub prerelease archives after notice review;
+  publishing requires explicit approval.
+
+## Stages
+
+These are planned command surfaces. Record results against the exact commands
+and artifacts once they exist. Separate automated tests, fixture checks,
+operator walkthroughs, and clean target-machine qualification.
+
+| Stage | Depends on | Scope | Acceptance and exit |
+| --- | --- | --- | --- |
+| 1. Foundation/storage | None | Versioned schema, projects/Dockets, immutable revisions, optimistic writes, audit, recovery, consistent backup and fresh restore. | `go test -race ./...` and `go vet ./...`; demonstrate competing processes and interruption before DB commit, preservation of recovery content, integrity diagnostics, and a verified fresh restore. |
+| 2. Offline CLI | 1 | Create/list/show/search, notes/spec, requirements and plan, resume, evidence, local draft, completion/archive and restore. | `./scripts/acceptance/offline.sh` against built CLI with network disabled; complete and restore a real manual task, reject stale edits, distinguish evidence from progress, and leave the draft local. |
+| 3. Packaged GTK4 | 1–2 | Shared workspace navigation, content search and note editing. | `./scripts/package-linux-amd64.sh`, then installed Ubuntu 24.04 KVM walkthrough using one package: search → save → restart → CLI update → reject stale desktop save without losing the draft. |
+| 4. Git/verification | 1–2 | Read-only branches/worktrees, Generic and Laravel profiles, requirement-to-evidence links. | `./scripts/acceptance/git.sh`; check linked and detached worktrees, dirty state and unusual paths, and try real repositories. Do not infer verification from Git or plan state. |
+| 5. Codex MCP | 1–2, stage 4 evidence contract | Scoped context and opt-in contributions on stdio. | `./scripts/acceptance/mcp.sh` plus real Codex CLI walkthrough; cross-project denials, stale writes, bounded results, idempotent retries, audit attribution, and no forbidden capabilities. |
+| 6. Reports/integrations | 2, 4; 5 for agent walkthrough | Editable deterministic standup and MR/PR drafts, Markdown export and optional read-only Jira. | `./scripts/acceptance/reports.sh` and `go test ./...`; compare drafts to evidence, keep missing results explicit, and fixture-test Jira import/refresh/dedup/stale state. Live Jira deferred. |
+| 7. Release hardening | Prior release gates | Clean install, offline walkthrough, operator documentation, license and dependency notices, Linux amd64 packaging. | `./scripts/check.sh`, `./scripts/package-linux-amd64.sh`, `sha256sum -c SHA256SUMS` from the artifact directory, and clean-guest CLI/GTK4/MCP walkthroughs. Separately obtain release approval. |
+
+Each substantial stage has a bounded subthread. Integrate and review in the
+parent, then commit and push verified slices to `docket/rebuild` only. A blocked
+external gate is not a pass; continue independent implementation and record
+what was run, what was not, and what is needed to finish.
