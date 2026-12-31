@@ -13,6 +13,8 @@ typedef struct {
     GtkTextView *text;
     GtkDropDown *projects;
     GtkDropDown *dockets;
+    GtkSearchEntry *query;
+    GtkLabel *choices_label;
 } Editor;
 
 static void load(GtkButton *button, gpointer data) {
@@ -83,7 +85,27 @@ static void project_changed(GObject *object, GParamSpec *param, gpointer data) {
     char *items = NULL;
     char *error = index == GTK_INVALID_LIST_POSITION ? NULL : listDockets(editor->handle, index, &items);
     set_choices(editor->dockets, items);
+    gtk_label_set_text(editor->choices_label, "Dockets in selected project");
     if (error) gtk_label_set_text(editor->status, error);
+    free(items);
+    free(error);
+}
+
+static void search(GtkSearchEntry *entry, gpointer data) {
+    Editor *editor = data;
+    const char *query = gtk_editable_get_text(GTK_EDITABLE(entry));
+    if (!*query) {
+        project_changed(NULL, NULL, editor);
+        return;
+    }
+    char *items = NULL;
+    char *error = searchDockets(editor->handle, (char *)query, &items);
+    if (error) {
+        gtk_label_set_text(editor->status, error);
+    } else {
+        set_choices(editor->dockets, items);
+        gtk_label_set_text(editor->choices_label, *items ? "Workspace search results" : "No matching Dockets");
+    }
     free(items);
     free(error);
 }
@@ -124,6 +146,8 @@ static void activate(GtkApplication *app, gpointer data) {
     gtk_text_view_set_editable(editor->text, FALSE);
     editor->projects = GTK_DROP_DOWN(gtk_drop_down_new(NULL, NULL));
     editor->dockets = GTK_DROP_DOWN(gtk_drop_down_new(NULL, NULL));
+    editor->query = GTK_SEARCH_ENTRY(gtk_search_entry_new());
+    editor->choices_label = GTK_LABEL(gtk_label_new(NULL));
     gtk_window_set_title(GTK_WINDOW(window), "Docket GTK4 note prototype");
     gtk_window_set_default_size(GTK_WINDOW(window), 620, 380);
     gtk_widget_set_margin_start(box, 12);
@@ -136,7 +160,9 @@ static void activate(GtkApplication *app, gpointer data) {
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), text);
     gtk_box_append(GTK_BOX(box), gtk_label_new("Project"));
     gtk_box_append(GTK_BOX(box), GTK_WIDGET(editor->projects));
-    gtk_box_append(GTK_BOX(box), gtk_label_new("Docket"));
+    gtk_box_append(GTK_BOX(box), gtk_label_new("Search workspace (Enter; clear and Enter to reset)"));
+    gtk_box_append(GTK_BOX(box), GTK_WIDGET(editor->query));
+    gtk_box_append(GTK_BOX(box), GTK_WIDGET(editor->choices_label));
     gtk_box_append(GTK_BOX(box), GTK_WIDGET(editor->dockets));
     gtk_box_append(GTK_BOX(box), open);
     gtk_box_append(GTK_BOX(box), gtk_label_new("Docket note (plain text)"));
@@ -153,6 +179,7 @@ static void activate(GtkApplication *app, gpointer data) {
     g_signal_connect(reset, "clicked", G_CALLBACK(discard), editor);
     g_signal_connect(window, "close-request", G_CALLBACK(close_editor), editor);
     g_signal_connect(open, "clicked", G_CALLBACK(open_docket), editor);
+    g_signal_connect(editor->query, "activate", G_CALLBACK(search), editor);
     char *items = NULL;
     char *error = listProjects(editor->handle, &items);
     set_choices(editor->projects, items);

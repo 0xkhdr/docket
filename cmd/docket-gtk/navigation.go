@@ -55,6 +55,28 @@ func listDockets(handle C.uintptr_t, project C.uint, result **C.char) *C.char {
 	return nil
 }
 
+//export searchDockets
+func searchDockets(handle C.uintptr_t, query *C.char, result **C.char) *C.char {
+	e := cgo.Handle(handle).Value().(*noteEditor)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	hits, err := e.store.Search(ctx, C.GoString(query))
+	if err != nil {
+		return C.CString(err.Error())
+	}
+	items := make([]workspace.Docket, 0, len(hits))
+	seen := make(map[string]bool)
+	for _, hit := range hits {
+		if !seen[hit.DocketID] {
+			seen[hit.DocketID] = true
+			items = append(items, workspace.Docket{ID: hit.DocketID, Title: hit.Title})
+		}
+	}
+	e.dockets = items
+	*result = labels(items, func(d workspace.Docket) string { return d.Title })
+	return nil
+}
+
 //export selectDocket
 func selectDocket(handle C.uintptr_t, index C.uint) *C.char {
 	e := cgo.Handle(handle).Value().(*noteEditor)

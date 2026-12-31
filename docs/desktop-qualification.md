@@ -175,5 +175,8 @@ In the installed Ubuntu VM, the earlier direct-open build of
 the editor saved a note, the CLI read its exact body and advanced it from
 revision 2 to revision 3, and a stale GUI save was rejected while the typed
 draft remained visible. This build directly calls the Go workspace service.
-The picker has passed build checks but still needs graphical validation. Search,
-the full packaged walkthrough, and the shell decision remain open.
+The picker in the `38111e2` archive passed graphical validation: the archive
+checksum matched in the guest, and opening the selected Docket showed the
+existing CLI-written note. Workspace search is implemented but has not yet
+been exercised through the native GUI. Full packaged acceptance and the shell
+decision remain open.
