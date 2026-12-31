@@ -25,7 +25,7 @@ import (
 func main() {
 	runtime.LockOSThread()
 	dir := flag.String("workspace", "", "existing workspace directory")
-	id := flag.String("docket", "", "Docket ID (select using the CLI)")
+	id := flag.String("docket", "", "optional Docket ID to open directly")
 	flag.Parse()
 	if *dir == "" || flag.NArg() != 0 {
 		flag.Usage()

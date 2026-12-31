@@ -59,6 +59,17 @@ jobs:
       - name: Test desktop bindings without starting WebKit
         working-directory: cmd/docket-desktop
         run: go test -mod=readonly -tags production ./...
+      - name: Test and package native GTK4 prototype
+        shell: bash
+        run: |
+          go test -mod=readonly -tags gtk4 ./cmd/docket-gtk
+          output=$(bash scripts/package-linux.sh native-prototype "$RUNNER_TEMP")
+          (
+            cd "$output"
+            sha256sum -c ./*.sha256
+            tar -xzf ./*.tar.gz
+            ./*/docket-gtk --help
+          )
       - name: Build desktop archive and check checksum
         run: |
           output=$(bash scripts/package-linux.sh desktop "$RUNNER_TEMP")
