@@ -126,3 +126,16 @@ listing shows it is shipped as an extra profile, not directly under
 `/etc/apparmor.d/`. This is a candidate for review, not a validated fix.
 The host's differently packaged profile comes from `elementary-default-settings`;
 do not copy it into the guest. No profile was installed or activated.
+
+### Optional Ubuntu profile review
+
+The Noble `apparmor-profiles` package version
+`4.0.1really4.0.1-0ubuntu0.24.04.9` ships the profile disabled by default.
+It attaches to `/usr/bin/bwrap`, not to Docket. It grants Bubblewrap broad
+permissions, including user namespaces, capabilities, mount, and file access.
+Its stacked child profile explicitly denies capabilities. Activating it does
+not disable WebKit's sandbox or change the kernel-wide restriction, but it
+does change policy for other callers of Bubblewrap on the same system.
+Do not make it a default Docket installation requirement without a
+distribution support and security review. A test in the disposable VM would
+diagnose compatibility only, not qualify a stock Ubuntu deployment.
