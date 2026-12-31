@@ -177,6 +177,8 @@ revision 2 to revision 3, and a stale GUI save was rejected while the typed
 draft remained visible. This build directly calls the Go workspace service.
 The picker in the `38111e2` archive passed graphical validation: the archive
 checksum matched in the guest, and opening the selected Docket showed the
-existing CLI-written note. Workspace search is implemented but has not yet
-been exercised through the native GUI. Full packaged acceptance and the shell
-decision remain open.
+existing CLI-written note. The `6928d92` archive also passed its checksum in
+the guest, and a search for `orchard marker` returned the Docket whose note,
+not title, contained that text. Opening the result showed the exact note
+at revision 1. The repeat save/restart/stale-edit sequence was not completed
+on that archive. Full packaged acceptance and the shell decision remain open.
