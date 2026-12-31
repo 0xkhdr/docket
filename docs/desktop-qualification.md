@@ -154,3 +154,16 @@ or other supported packaging. No setuid helper, AppArmor exemption, or
 sandbox-disabling switch was used. Before porting the desktop to Electron,
 compare either a supported sandboxed installation path or a minimal native
 GTK UI that does not depend on a browser engine.
+
+### Native GTK4 comparison
+
+The `spikes/desktop/native/gtk-probe.c` app built with `-Wall -Wextra -Werror`
+against GTK4 alone. In the same installed Ubuntu VM it displayed readable
+widgets, accepted keyboard input, and updated the result label when the
+button was activated. The terminal emitted `native-gtk4-interaction-passed`.
+No browser engine, privileged helper, or policy change was used.
+
+This qualifies native widget rendering and input, not the Docket workflow.
+The next native slice should use the existing Go workspace services for
+project and Docket selection plus a note editor, and must pass the same
+GUI/CLI reopen and stale-save checks before replacing Wails.
