@@ -28,7 +28,7 @@ var (
 const (
 	databaseName  = "docket.sqlite"
 	applicationID = 0x444F434B // DOCK
-	schemaVersion = 3
+	schemaVersion = 4
 )
 
 type Store struct {
@@ -136,12 +136,8 @@ func open(ctx context.Context, path string, create bool) (_ *Store, err error) {
 			switch {
 			case app == applicationID && version == schemaVersion:
 				return nil
-			case app == applicationID && version == 2:
-				_, err := c.ExecContext(ctx, schemaV3)
-				return err
-			case app == applicationID && version == 1:
-				_, err := c.ExecContext(ctx, schemaV2+schemaV3)
-				return err
+			case app == applicationID && version >= 1 && version < schemaVersion:
+				return migrate(ctx, c, version)
 			case app != 0 || version != 0:
 				return fmt.Errorf("%w: application %x, schema %d", ErrFormat, app, version)
 			case !create:
@@ -153,8 +149,7 @@ func open(ctx context.Context, path string, create bool) (_ *Store, err error) {
 			if _, err = c.ExecContext(ctx, schemaV1); err != nil {
 				return err
 			}
-			_, err = c.ExecContext(ctx, schemaV2+schemaV3)
-			return err
+			return migrate(ctx, c, 1)
 		})
 		if err != nil {
 			return nil, err
@@ -282,6 +277,15 @@ func (s *Store) write(ctx context.Context, fn func(*sql.Conn) error) (err error)
 	return err
 }
 
+func migrate(ctx context.Context, c *sql.Conn, version int) error {
+	for _, ddl := range []string{schemaV2, schemaV3, schemaV4}[version-1:] {
+		if _, err := c.ExecContext(ctx, ddl); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 const schemaV1 = `
 CREATE TABLE records (
   id TEXT PRIMARY KEY,
@@ -293,14 +297,24 @@ CREATE TABLE records (
   FOREIGN KEY(project_id,parent_type) REFERENCES records(id,type),
   CHECK((type='project' AND project_id IS NULL) OR (type='docket' AND project_id IS NOT NULL))
 ) STRICT;
+` + revisionTableStart + `'note','spec'` + revisionTableEnd + auditSchema + `
+PRAGMA application_id = 0x444F434B;
+PRAGMA user_version = 1;
+`
+
+const revisionTableStart = `
 CREATE TABLE revisions (
   owner_id TEXT NOT NULL REFERENCES records(id),
-  kind TEXT NOT NULL CHECK(kind IN ('note','spec')),
+  kind TEXT NOT NULL CHECK(kind IN (`
+
+const revisionTableEnd = `)),
   revision INTEGER NOT NULL CHECK(revision > 0),
   path TEXT NOT NULL UNIQUE,
   digest TEXT NOT NULL CHECK(length(digest)=64),
   PRIMARY KEY(owner_id,kind,revision)
-) STRICT;
+) STRICT;`
+
+const auditSchema = `
 CREATE TABLE audit (
   sequence INTEGER PRIMARY KEY,
   action TEXT NOT NULL,
@@ -314,8 +328,6 @@ CREATE TABLE audit (
 ) STRICT;
 CREATE UNIQUE INDEX audit_create ON audit(owner_id) WHERE action='create';
 CREATE UNIQUE INDEX audit_save ON audit(owner_id,kind,revision) WHERE action='save';
-PRAGMA application_id = 0x444F434B;
-PRAGMA user_version = 1;
 `
 
 type Project struct {

@@ -55,11 +55,18 @@ what was run, what was not, and what is needed to finish.
 
 ## Qualification status
 
+- **Stage 1 storage checks: passed on Linux amd64.** `go test -race ./...`
+  and `go vet ./...` cover multiprocess stale writes, process interruption
+  before commit, hash integrity, and fresh restore from a WAL snapshot. Review
+  regressions also cover moved workspaces, bundle/sidecar rejection, and newer
+  schemas in WAL. Power-loss and network filesystems remain untested.
 - **Stage 2 offline gate: not run.** The local `unshare --user --map-root-user
   --net true` probe was denied at UID mapping. Use an approved runner that
   supports an isolated network namespace or a disposable guest disconnected
   from the network. A run with services unconfigured is useful, but is not
-  evidence of a network-disabled run.
+  evidence of a network-disabled run. The built CLI passed the synthetic
+  `./scripts/acceptance/offline.sh` workflow, including restored draft
+  comparison and explicit distinction between plan progress and evidence.
 - **Stage 3 guest gate: open.** The current host has GTK4 build dependencies
   but is not an installed Ubuntu 24.04 KVM guest. Obtain access to a disposable
   Ubuntu 24.04 Desktop amd64 KVM guest with stock security settings, an
@@ -72,10 +79,22 @@ what was run, what was not, and what is needed to finish.
   committed revision did not change. Only then discard and reload to check
   that the desktop can read the CLI's committed content. The reference branch's
   successful search and earlier conflict checks were on separate builds.
+- **Stage 4 Git fixture: passed.** `./scripts/acceptance/git.sh` exercised
+  registration, linked/detached worktrees, unusual paths, index preservation,
+  and stale evidence against the last observation. Real-repository
+  qualification is still open.
 - **Stage 5 real-client gate: not run.** Codex CLI 0.180.0 is installed. Use
   a synthetic workspace for the real-client check because returned context
   can reach the model provider. Keep that check separate from stdio protocol
-  tests and do not request credentials in chat.
-- **Stage 6 renderer slice: tested.** `GO111MODULE=off go test -race
-  ./internal/report` passed. Workspace persistence, CLI export, and Jira
-  acceptance are not covered by that result.
+  tests and do not request credentials in chat. The built CLI passed
+  `./scripts/acceptance/mcp.sh` with synthetic stdio fixtures. The server is
+  read-only; transactional opt-in contributions remain unimplemented.
+- **Stage 6 report fixture: passed.** `./scripts/acceptance/reports.sh`
+  exercised local generation, edit provenance, and restore. Jira HTTP
+  contract tests use local TLS fixtures; Jira snapshot persistence and
+  import/refresh are not wired, and no live Jira request was made.
+- **Stage 7 packaging mechanics: tested.** `./scripts/check.sh` and the
+  qualification packager ran on the build host, and both archives passed
+  `sha256sum -c SHA256SUMS`. That does not qualify either artifact on the
+  installed guest. Release mode requires the license and reviewed third-party
+  notices; release approval is separate.

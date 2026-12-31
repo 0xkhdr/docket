@@ -50,7 +50,8 @@ func validID(id string) bool {
 	b, err := hex.DecodeString(id)
 	return err == nil && len(b) == 16 && hex.EncodeToString(b) == id
 }
-func validKind(kind string) bool { return kind == Note || kind == Spec }
+func validDocumentKind(kind string) bool { return kind == Note || kind == Spec }
+func validKind(kind string) bool         { return validDocumentKind(kind) || validReportKind(kind) }
 func (r revision) base() string {
 	return fmt.Sprintf("documents/%s/%s/r%06d-", r.owner, r.kind, r.number)
 }
@@ -88,6 +89,13 @@ func (s *Store) ReadDocument(ctx context.Context, owner, kind string) (Document,
 
 // ReadRevision reads a historical revision, or the current revision when n=0.
 func (s *Store) ReadRevision(ctx context.Context, owner, kind string, n int) (Document, error) {
+	if !validDocumentKind(kind) {
+		return Document{}, ErrInvalid
+	}
+	return s.readRevision(ctx, owner, kind, n)
+}
+
+func (s *Store) readRevision(ctx context.Context, owner, kind string, n int) (Document, error) {
 	if !validKind(kind) || n < 0 {
 		return Document{}, ErrInvalid
 	}
@@ -123,6 +131,13 @@ func lookup(ctx context.Context, q queryer, owner, kind string, n int) (revision
 // revision. On conflict reload before retrying; on any ambiguous I/O failure,
 // reload and inspect Verify's recoverable paths before retrying.
 func (s *Store) SaveDocument(ctx context.Context, owner, kind string, expected int, body string) (Document, error) {
+	if !validDocumentKind(kind) {
+		return Document{}, ErrInvalid
+	}
+	return s.saveRevision(ctx, owner, kind, expected, body, nil)
+}
+
+func (s *Store) saveRevision(ctx context.Context, owner, kind string, expected int, body string, metadata func(*sql.Conn, int) error) (Document, error) {
 	if !validKind(kind) || expected < 0 || len(body) > MaxDocumentBytes || !utf8.ValidString(body) {
 		return Document{}, ErrInvalid
 	}
@@ -158,6 +173,11 @@ func (s *Store) SaveDocument(ctx context.Context, owner, kind string, expected i
 		}
 		if _, err := c.ExecContext(ctx, "INSERT INTO revisions VALUES(?,?,?,?,?)", owner, kind, r.number, r.file, r.digest); err != nil {
 			return err
+		}
+		if metadata != nil {
+			if err := metadata(c, r.number); err != nil {
+				return err
+			}
 		}
 		return audit(ctx, c, "save", owner, kind, r.number)
 	})

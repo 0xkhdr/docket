@@ -29,11 +29,24 @@ to stderr; Markdown reads and drafts are raw Markdown.
 
 Plan completion, task completion, and archiving do not generate evidence.
 Manual evidence requires a source, outcome and description; the source is
-self-reported, not authenticated. Drafts remain on stdout (redirect to a local
-file if desired), and report only explicitly selected evidence. Requirements
-are immutable lightweight entries; linking claims to requirement and commit
-revisions is deferred. Archive hides a completed task from the default list
-without removing its content or search results.
+self-reported, not authenticated. Register a trusted local worktree with
+`git register OWNER WORKTREE`; `git observe OWNER` refreshes the local sample.
+`evidence link TASK EVIDENCE REQUIREMENT LAST_OBSERVED_HEAD` binds a manual
+claim to an immutable requirement and the sampled commit. `evidence links
+TASK` compares it with the last successful sample, not live Git. A matching
+commit is not verification. Archive hides a completed task from the default
+list without removing its content or search results.
+
+`draft TASK [EVIDENCE_ID ...]` previews an MR/PR draft. To keep an editable
+copy, use `report generate --expected 0 TASK mrpr [EVIDENCE_ID ...]`, then
+`report show TASK mrpr` to read or redirect its Markdown. Save edits with
+`report save --expected N TASK mrpr FILE`. The JSON output includes generation
+provenance; edits preserve it. MR/PR drafts only use explicitly selected
+claims and do not yet pull Git freshness annotations into the rendered body.
+For standup, pass `standup FROM UNTIL TIMEZONE` instead of `mrpr` and evidence
+IDs. Endpoints are RFC3339 and standup includes manual evidence recorded
+within that half-open window; it does not infer activity from plan state.
+Nothing publishes automatically.
 
 Backup writes to a new directory; restore copies it to another new directory.
 Use `verify` to check committed Markdown and SQLite and report recoverable

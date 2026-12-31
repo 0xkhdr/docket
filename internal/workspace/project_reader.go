@@ -84,7 +84,7 @@ func (r *ProjectReader) ReadProject(ctx context.Context) (Project, error) {
 // ReadDocket reads metadata and optionally the current note or spec. Missing
 // documents on visible Dockets are represented by nil.
 func (r *ProjectReader) ReadDocket(ctx context.Context, id, kind string) (Docket, *Document, error) {
-	if !validID(id) || (kind != "" && !validKind(kind)) {
+	if !validID(id) || (kind != "" && !validDocumentKind(kind)) {
 		return Docket{}, nil, ErrInvalid
 	}
 	if err := r.store.checkIdentity(); err != nil {

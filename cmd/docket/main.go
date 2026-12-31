@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/0xkhdr/docket/internal/report"
 	"github.com/0xkhdr/docket/internal/workspace"
 )
 
@@ -30,6 +29,9 @@ const usage = `Usage: docket [--workspace PATH] [--json] COMMAND
   evidence link TASK EVIDENCE REQUIREMENT LAST_OBSERVED_HEAD | evidence links TASK
   git register OWNER WORKTREE | git observe OWNER | git show OWNER
   draft TASK [EVIDENCE_ID ...]
+  report generate --expected N TASK mrpr [EVIDENCE_ID ...]
+  report generate --expected N TASK standup FROM UNTIL TIMEZONE
+  report show TASK KIND [REVISION] | report save --expected N TASK KIND FILE
   complete TASK | archive TASK
   backup NEW_BUNDLE_PATH | restore BUNDLE_PATH | verify
   mcp serve --project PROJECT
@@ -200,6 +202,9 @@ func printResult(out io.Writer, machine bool, result any) error {
 		case workspace.Document:
 			_, err := io.WriteString(out, value.Body)
 			return err
+		case workspace.ReportDraft:
+			_, err := io.WriteString(out, value.Body)
+			return err
 		}
 	}
 	enc := json.NewEncoder(out)
@@ -225,6 +230,7 @@ var commands = map[string]bounds{
 	"plan add": {2, 2}, "plan done": {2, 2}, "evidence add": {4, 5}, "draft": {1, -1},
 	"evidence link": {4, 4}, "evidence links": {1, 1},
 	"git register": {2, 2}, "git observe": {1, 1}, "git show": {1, 1},
+	"report generate": {2, -1}, "report show": {2, 3}, "report save": {3, 3},
 	"complete": {1, 1}, "archive": {1, 1}, "backup": {1, 1}, "restore": {1, 1}, "verify": {0, 0},
 }
 
@@ -235,13 +241,13 @@ func parse(args []string) (request, error) {
 	}
 	req.command, req.args = args[0], args[1:]
 	switch req.command {
-	case "project", "task", "note", "spec", "requirement", "plan", "evidence", "git":
+	case "project", "task", "note", "spec", "requirement", "plan", "evidence", "git", "report":
 		if len(req.args) > 0 {
 			req.command += " " + req.args[0]
 			req.args = req.args[1:]
 		}
 	}
-	if req.command == "note save" || req.command == "spec save" {
+	if req.command == "note save" || req.command == "spec save" || req.command == "report save" || req.command == "report generate" {
 		flags := flag.NewFlagSet(req.command, flag.ContinueOnError)
 		flags.SetOutput(io.Discard)
 		flags.IntVar(&req.expect, "expected", -1, "expected revision")
@@ -314,6 +320,8 @@ func execute(ctx context.Context, s *workspace.Store, root string, req request, 
 		return s.ReadGit(ctx, a[0])
 	case "draft":
 		return draft(ctx, s, a[0], a[1:])
+	case "report generate", "report show", "report save":
+		return runReport(ctx, s, req, in)
 	case "complete":
 		return s.TransitionTask(ctx, a[0], "complete")
 	case "archive":
@@ -351,29 +359,6 @@ func readMarkdown(path string, input io.Reader) (string, error) {
 }
 
 func draft(ctx context.Context, store *workspace.Store, task string, selected []string) (markdown, error) {
-	resume, err := store.Resume(ctx, task)
-	if err != nil {
-		return "", err
-	}
-	input := report.DraftInput{Purpose: resume.Task.Name}
-	for _, r := range resume.Requirements {
-		input.Requirements = append(input.Requirements, report.Requirement{ID: r.ID, Revision: "1", Description: r.Description})
-	}
-	available := make(map[string]workspace.ManualEvidence, len(resume.Evidence))
-	for _, e := range resume.Evidence {
-		available[e.ID] = e
-	}
-	outcomes := map[string]report.Outcome{"passed": report.Passed, "failed": report.Failed, "not-run": report.NotRun, "unknown": report.Unknown}
-	for _, id := range selected {
-		e, ok := available[id]
-		if !ok {
-			return "", fmt.Errorf("%w: unknown or duplicate evidence %q for this task", workspace.ErrInvalid, id)
-		}
-		delete(available, id)
-		input.SelectedEvidence = append(input.SelectedEvidence, report.Evidence{
-			ID: e.ID, Source: "Manual: " + e.Source, Description: e.Description,
-			Reference: e.Reference, RecordedAt: e.RecordedAt, Outcome: outcomes[e.Outcome],
-		})
-	}
-	return markdown(report.RenderMRPR(input)), nil
+	body, err := store.PreviewReport(ctx, task, workspace.MRPR, workspace.ReportOptions{EvidenceIDs: selected})
+	return markdown(body), err
 }
