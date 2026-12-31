@@ -108,3 +108,21 @@ The next qualification step is to compare supported Ubuntu installation paths
 and distro-provided policies. If a Docket-specific policy is needed, review it
 as part of the package before installing it in the disposable guest. Do not
 disable the WebKit sandbox or relax system-wide user-namespace restrictions.
+
+## Installed and updated KVM guest
+
+The normal Ubuntu installation booted from `/dev/vda2` (ext4), not the live
+overlay. With GTK `4.14.5+ds-0ubuntu0.7`, WebKitGTK
+`2.52.6-0ubuntu0.24.04.1`, and Bubblewrap `0.9.0-1ubuntu0.3`, the native
+Wayland probe failed at `bwrap: setting up uid map: Permission denied`.
+Unlike the live guest, the installed guest's audit log shows that AppArmor
+did transition Bubblewrap to `unprivileged_userns`. It then denied Bubblewrap's
+write to `/proc/<pid>/uid_map` and logged a capability denial. The issue is
+therefore not simply a missing generic fallback profile on installed Ubuntu.
+
+Ubuntu Noble's `apparmor-profiles` package includes
+`/usr/share/apparmor/extra-profiles/bwrap-userns-restrict`. The package
+listing shows it is shipped as an extra profile, not directly under
+`/etc/apparmor.d/`. This is a candidate for review, not a validated fix.
+The host's differently packaged profile comes from `elementary-default-settings`;
+do not copy it into the guest. No profile was installed or activated.
