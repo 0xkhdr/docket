@@ -27,6 +27,8 @@ const usage = `Usage: docket [--workspace PATH] [--json] COMMAND
   requirement add TASK DESCRIPTION
   plan add TASK DESCRIPTION | plan done TASK ITEM
   evidence add TASK SOURCE OUTCOME DESCRIPTION [REFERENCE]
+  evidence link TASK EVIDENCE REQUIREMENT LAST_OBSERVED_HEAD | evidence links TASK
+  git register OWNER WORKTREE | git observe OWNER | git show OWNER
   draft TASK [EVIDENCE_ID ...]
   complete TASK | archive TASK
   backup NEW_BUNDLE_PATH | restore BUNDLE_PATH | verify
@@ -221,6 +223,8 @@ var commands = map[string]bounds{
 	"note show": {1, 2}, "note save": {2, 2}, "spec show": {1, 2}, "spec save": {2, 2},
 	"search": {1, 1}, "resume": {1, 1}, "requirement add": {2, 2},
 	"plan add": {2, 2}, "plan done": {2, 2}, "evidence add": {4, 5}, "draft": {1, -1},
+	"evidence link": {4, 4}, "evidence links": {1, 1},
+	"git register": {2, 2}, "git observe": {1, 1}, "git show": {1, 1},
 	"complete": {1, 1}, "archive": {1, 1}, "backup": {1, 1}, "restore": {1, 1}, "verify": {0, 0},
 }
 
@@ -231,7 +235,7 @@ func parse(args []string) (request, error) {
 	}
 	req.command, req.args = args[0], args[1:]
 	switch req.command {
-	case "project", "task", "note", "spec", "requirement", "plan", "evidence":
+	case "project", "task", "note", "spec", "requirement", "plan", "evidence", "git":
 		if len(req.args) > 0 {
 			req.command += " " + req.args[0]
 			req.args = req.args[1:]
@@ -298,6 +302,16 @@ func execute(ctx context.Context, s *workspace.Store, root string, req request, 
 		return s.AddManualEvidence(ctx, a[0], workspace.ManualEvidence{
 			Source: a[1], Outcome: a[2], Description: a[3], Reference: optional(a, 4),
 		})
+	case "evidence link":
+		return s.LinkGitEvidence(ctx, a[0], a[1], a[2], a[3])
+	case "evidence links":
+		return s.ListGitEvidence(ctx, a[0])
+	case "git register":
+		return s.RegisterGit(ctx, a[0], a[1])
+	case "git observe":
+		return s.ObserveGit(ctx, a[0])
+	case "git show":
+		return s.ReadGit(ctx, a[0])
 	case "draft":
 		return draft(ctx, s, a[0], a[1:])
 	case "complete":

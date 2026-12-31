@@ -43,6 +43,16 @@ type Change struct {
 // supplied by an observation consumer. This is not a sandbox for hostile
 // repositories, concurrent metadata replacement, or hostile filesystems.
 func Observe(ctx context.Context, registeredRoot string) (Observation, error) {
+	return observe(ctx, registeredRoot, "", "")
+}
+
+// ObserveRegistered checks a previously sampled worktree identity before running
+// Git. It does not detect replacement at the exact same metadata paths.
+func ObserveRegistered(ctx context.Context, root, gitDir, commonDir string) (Observation, error) {
+	return observe(ctx, root, gitDir, commonDir)
+}
+
+func observe(ctx context.Context, registeredRoot, gitDir, commonDir string) (Observation, error) {
 	ctx, cancel := context.WithTimeout(ctx, observationTimeout)
 	defer cancel()
 	if err := ctx.Err(); err != nil {
@@ -51,6 +61,9 @@ func Observe(ctx context.Context, registeredRoot string) (Observation, error) {
 	o, err := locate(registeredRoot)
 	if err != nil {
 		return Observation{}, err
+	}
+	if gitDir != "" && (o.Root != registeredRoot || o.GitDir != gitDir || o.CommonDir != commonDir) {
+		return Observation{}, errors.New("registered Git worktree identity changed")
 	}
 	git, err := exec.LookPath("git")
 	if err != nil {

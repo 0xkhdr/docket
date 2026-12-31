@@ -28,7 +28,7 @@ var (
 const (
 	databaseName  = "docket.sqlite"
 	applicationID = 0x444F434B // DOCK
-	schemaVersion = 2
+	schemaVersion = 3
 )
 
 type Store struct {
@@ -116,7 +116,7 @@ func open(ctx context.Context, path string, create bool) (_ *Store, err error) {
 	app, version, err := format(ctx, preflight)
 	if err == nil && app == 0 && version == 0 {
 		err = checkEmpty(ctx, preflight)
-	} else if err == nil && (app != applicationID || (version != 1 && version != schemaVersion)) {
+	} else if err == nil && (app != applicationID || version < 1 || version > schemaVersion) {
 		err = fmt.Errorf("%w: application %x, schema %d", ErrFormat, app, version)
 	}
 	if err := errors.Join(err, preflight.Close()); err != nil {
@@ -127,7 +127,7 @@ func open(ctx context.Context, path string, create bool) (_ *Store, err error) {
 	}
 	// Existing workspaces can open while another process is saving in WAL.
 	// Inspect again under a reservation only when initialization is possible.
-	if (app == 0 && version == 0) || (app == applicationID && version == 1) {
+	if (app == 0 && version == 0) || (app == applicationID && version >= 1 && version < schemaVersion) {
 		err = s.write(ctx, func(c *sql.Conn) error {
 			app, version, err := format(ctx, c)
 			if err != nil {
@@ -136,8 +136,11 @@ func open(ctx context.Context, path string, create bool) (_ *Store, err error) {
 			switch {
 			case app == applicationID && version == schemaVersion:
 				return nil
+			case app == applicationID && version == 2:
+				_, err := c.ExecContext(ctx, schemaV3)
+				return err
 			case app == applicationID && version == 1:
-				_, err := c.ExecContext(ctx, schemaV2)
+				_, err := c.ExecContext(ctx, schemaV2+schemaV3)
 				return err
 			case app != 0 || version != 0:
 				return fmt.Errorf("%w: application %x, schema %d", ErrFormat, app, version)
@@ -150,7 +153,7 @@ func open(ctx context.Context, path string, create bool) (_ *Store, err error) {
 			if _, err = c.ExecContext(ctx, schemaV1); err != nil {
 				return err
 			}
-			_, err = c.ExecContext(ctx, schemaV2)
+			_, err = c.ExecContext(ctx, schemaV2+schemaV3)
 			return err
 		})
 		if err != nil {

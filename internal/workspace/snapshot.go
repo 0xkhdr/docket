@@ -250,7 +250,7 @@ func Restore(ctx context.Context, bundle, destination string) error {
 	if err != nil {
 		return err
 	}
-	if app != applicationID || (version != 1 && version != schemaVersion) {
+	if app != applicationID || version < 1 || version > schemaVersion {
 		return ErrFormat
 	}
 	revisions, err := inventory(ctx, db)
