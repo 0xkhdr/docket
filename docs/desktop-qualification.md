@@ -98,6 +98,12 @@ The guest's own kernel audit log identifies AppArmor as the denying policy:
 This confirms the cause of the native probe failure **in the guest**, not the
 cause of the original laptop white window.
 
+The live guest has AppArmor `4.0.1really4.0.1-0ubuntu0.24.04.5` and no
+`/etc/apparmor.d/*bwrap*` entries. The ThinkPad host has a separate Bubblewrap
+profile entry, so the host audit log is not a substitute for the guest log.
+Do not copy the host policy into the guest: qualify the distribution's
+supported installation path first.
+
 The next qualification step is to compare supported Ubuntu installation paths
 and distro-provided policies. If a Docket-specific policy is needed, review it
 as part of the package before installing it in the disposable guest. Do not
