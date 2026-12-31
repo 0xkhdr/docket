@@ -167,3 +167,11 @@ This qualifies native widget rendering and input, not the Docket workflow.
 The next native slice should use the existing Go workspace services for
 project and Docket selection plus a note editor, and must pass the same
 GUI/CLI reopen and stale-save checks before replacing Wails.
+
+The first native editor is available as `go build -tags gtk4 ./cmd/docket-gtk`
+on Linux with GTK4 development headers. Use `--workspace DIR --docket ID`
+with an existing Docket selected via the CLI. In the installed Ubuntu VM,
+the editor saved a note, the CLI read its exact body and advanced it from
+revision 2 to revision 3, and a stale GUI save was rejected while the typed
+draft remained visible. This build directly calls the Go workspace service.
+The project picker, full packaged walkthrough, and shell decision remain open.

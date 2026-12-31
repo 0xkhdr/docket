@@ -1,0 +1,113 @@
+//go:build linux && cgo && gtk4
+
+#include <gtk/gtk.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include "_cgo_export.h"
+
+typedef struct {
+    uintptr_t handle;
+    GtkTextBuffer *buffer;
+    GtkLabel *status;
+    GtkWidget *save;
+} Editor;
+
+static void load(GtkButton *button, gpointer data) {
+    (void)button;
+    Editor *editor = data;
+    if (gtk_text_buffer_get_modified(editor->buffer)) {
+        gtk_label_set_text(editor->status, "Unsaved draft kept. Use Discard and reload to replace it.");
+        return;
+    }
+    char *body = NULL;
+    char *status = loadNote(editor->handle, &body);
+    if (body) {
+        gtk_text_buffer_set_text(editor->buffer, body, -1);
+        gtk_text_buffer_set_modified(editor->buffer, FALSE);
+        gtk_widget_set_sensitive(editor->save, TRUE);
+        free(body);
+    }
+    gtk_label_set_text(editor->status, status);
+    free(status);
+}
+
+static void discard(GtkButton *button, gpointer data) {
+    Editor *editor = data;
+    gboolean modified = gtk_text_buffer_get_modified(editor->buffer);
+    gtk_text_buffer_set_modified(editor->buffer, FALSE);
+    load(button, data);
+    /* A successful load resets the buffer, but on error keep the dirty flag. */
+    if (modified && !g_str_has_prefix(gtk_label_get_text(editor->status), "Loaded revision "))
+        gtk_text_buffer_set_modified(editor->buffer, TRUE);
+}
+
+static void save(GtkButton *button, gpointer data) {
+    (void)button;
+    Editor *editor = data;
+    GtkTextIter start, end;
+    gtk_text_buffer_get_bounds(editor->buffer, &start, &end);
+    char *body = gtk_text_buffer_get_text(editor->buffer, &start, &end, FALSE);
+    int saved = 0;
+    char *status = saveNote(editor->handle, body, &saved);
+    if (saved) gtk_text_buffer_set_modified(editor->buffer, FALSE);
+    gtk_label_set_text(editor->status, status);
+    g_free(body);
+    free(status);
+}
+
+static gboolean close_editor(GtkWindow *window, gpointer data) {
+    (void)window;
+    Editor *editor = data;
+    if (!gtk_text_buffer_get_modified(editor->buffer)) return FALSE;
+    gtk_label_set_text(editor->status, "Unsaved draft kept. Save or discard before closing.");
+    return TRUE;
+}
+
+static void activate(GtkApplication *app, gpointer data) {
+    Editor *editor = data;
+    GtkWidget *window = gtk_application_window_new(app);
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    GtkWidget *scroll = gtk_scrolled_window_new();
+    GtkWidget *text = gtk_text_view_new();
+    GtkWidget *buttons = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *reload = gtk_button_new_with_label("Reload");
+    GtkWidget *reset = gtk_button_new_with_label("Discard and reload");
+    editor->save = gtk_button_new_with_label("Save");
+    editor->status = GTK_LABEL(gtk_label_new(NULL));
+    editor->buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(text));
+    gtk_window_set_title(GTK_WINDOW(window), "Docket GTK4 note prototype");
+    gtk_window_set_default_size(GTK_WINDOW(window), 620, 380);
+    gtk_widget_set_margin_start(box, 12);
+    gtk_widget_set_margin_end(box, 12);
+    gtk_widget_set_margin_top(box, 12);
+    gtk_widget_set_margin_bottom(box, 12);
+    gtk_widget_set_vexpand(scroll, TRUE);
+    gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(text), GTK_WRAP_WORD_CHAR);
+    gtk_label_set_wrap(editor->status, TRUE);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), text);
+    gtk_box_append(GTK_BOX(box), gtk_label_new("Docket note (plain text)"));
+    gtk_box_append(GTK_BOX(box), scroll);
+    gtk_box_append(GTK_BOX(buttons), editor->save);
+    gtk_box_append(GTK_BOX(buttons), reload);
+    gtk_box_append(GTK_BOX(buttons), reset);
+    gtk_box_append(GTK_BOX(box), buttons);
+    gtk_box_append(GTK_BOX(box), GTK_WIDGET(editor->status));
+    gtk_window_set_child(GTK_WINDOW(window), box);
+    gtk_widget_set_sensitive(editor->save, FALSE);
+    g_signal_connect(editor->save, "clicked", G_CALLBACK(save), editor);
+    g_signal_connect(reload, "clicked", G_CALLBACK(load), editor);
+    g_signal_connect(reset, "clicked", G_CALLBACK(discard), editor);
+    g_signal_connect(window, "close-request", G_CALLBACK(close_editor), editor);
+    load(NULL, editor);
+    gtk_window_present(GTK_WINDOW(window));
+    gtk_widget_grab_focus(text);
+}
+
+int run_editor(uintptr_t handle) {
+    Editor editor = {.handle = handle};
+    GtkApplication *app = gtk_application_new("org.docket.NativeEditor", G_APPLICATION_NON_UNIQUE);
+    g_signal_connect(app, "activate", G_CALLBACK(activate), &editor);
+    int status = g_application_run(G_APPLICATION(app), 0, NULL);
+    g_object_unref(app);
+    return status;
+}
