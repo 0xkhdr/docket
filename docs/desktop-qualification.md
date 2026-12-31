@@ -92,8 +92,13 @@ proxy could not launch. This is a clean-guest failure below Wails, not a
 packaged Docket interaction result. No guest or host security policies were
 changed.
 
-The next qualification step is to identify the denying policy from guest
-kernel audit logs, then evaluate supported Ubuntu packaging and an
-application-specific policy if needed. Do not disable the WebKit sandbox or
-relax system-wide user-namespace restrictions. Reassess the desktop shell only
-after comparing supported installation paths, not merely unpacked binaries.
+The guest's own kernel audit log identifies AppArmor as the denying policy:
+`operation="userns_create"`, `profile="unconfined"`, `comm="bwrap"`, and
+`info="Userns create restricted - failed to find unprivileged_userns profile"`.
+This confirms the cause of the native probe failure **in the guest**, not the
+cause of the original laptop white window.
+
+The next qualification step is to compare supported Ubuntu installation paths
+and distro-provided policies. If a Docket-specific policy is needed, review it
+as part of the package before installing it in the disposable guest. Do not
+disable the WebKit sandbox or relax system-wide user-namespace restrictions.
