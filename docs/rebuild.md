@@ -52,3 +52,30 @@ Each substantial stage has a bounded subthread. Integrate and review in the
 parent, then commit and push verified slices to `docket/rebuild` only. A blocked
 external gate is not a pass; continue independent implementation and record
 what was run, what was not, and what is needed to finish.
+
+## Qualification status
+
+- **Stage 2 offline gate: not run.** The local `unshare --user --map-root-user
+  --net true` probe was denied at UID mapping. Use an approved runner that
+  supports an isolated network namespace or a disposable guest disconnected
+  from the network. A run with services unconfigured is useful, but is not
+  evidence of a network-disabled run.
+- **Stage 3 guest gate: open.** The current host has GTK4 build dependencies
+  but is not an installed Ubuntu 24.04 KVM guest. Obtain access to a disposable
+  Ubuntu 24.04 Desktop amd64 KVM guest with stock security settings, an
+  interactive graphical session, and the distro GTK4 runtime. Native GTK4 does
+  not depend on a working WebKit/Bubblewrap preflight. On the guest, verify the
+  archive checksum and use the extracted GTK4 and CLI executables against one
+  fresh workspace. Record the guest image and runtime versions, display backend,
+  artifact checksum, and exact text/revision at each step. After stale rejection,
+  check both that the unsaved desktop text is still visible and that the CLI's
+  committed revision did not change. Only then discard and reload to check
+  that the desktop can read the CLI's committed content. The reference branch's
+  successful search and earlier conflict checks were on separate builds.
+- **Stage 5 real-client gate: not run.** Codex CLI 0.180.0 is installed. Use
+  a synthetic workspace for the real-client check because returned context
+  can reach the model provider. Keep that check separate from stdio protocol
+  tests and do not request credentials in chat.
+- **Stage 6 renderer slice: tested.** `GO111MODULE=off go test -race
+  ./internal/report` passed. Workspace persistence, CLI export, and Jira
+  acceptance are not covered by that result.
