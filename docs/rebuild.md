@@ -67,6 +67,10 @@ what was run, what was not, and what is needed to finish.
   evidence of a network-disabled run. The built CLI passed the synthetic
   `./scripts/acceptance/offline.sh` workflow, including restored draft
   comparison and explicit distinction between plan progress and evidence.
+  Using the CLI archive built from `b3d73e8`, `offline.sh ... --real` also
+  recorded the actual checksum checks for both rebuild archives and restored
+  the completed task and draft. No service or account was used; the host
+  network was not disabled.
 - **Stage 3 guest gate: open.** The current host has GTK4 build dependencies
   but is not an installed Ubuntu 24.04 KVM guest. Obtain access to a disposable
   Ubuntu 24.04 Desktop amd64 KVM guest with stock security settings, an
@@ -81,8 +85,9 @@ what was run, what was not, and what is needed to finish.
   successful search and earlier conflict checks were on separate builds.
 - **Stage 4 Git fixture: passed.** `./scripts/acceptance/git.sh` exercised
   registration, linked/detached worktrees, unusual paths, index preservation,
-  and stale evidence against the last observation. Real-repository
-  qualification is still open.
+  and stale evidence against the last observation. Registration and
+  observation also succeeded against the actual rebuild worktree with the
+  Generic profile. A real Laravel repository walkthrough remains open.
 - **Stage 5 real-client gate: not run.** Codex CLI 0.180.0 is installed. Use
   a synthetic workspace for the real-client check because returned context
   can reach the model provider. Keep that check separate from stdio protocol
@@ -94,7 +99,8 @@ what was run, what was not, and what is needed to finish.
   contract tests use local TLS fixtures; Jira snapshot persistence and
   import/refresh are not wired, and no live Jira request was made.
 - **Stage 7 packaging mechanics: tested.** `./scripts/check.sh` and the
-  qualification packager ran on the build host, and both archives passed
-  `sha256sum -c SHA256SUMS`. That does not qualify either artifact on the
-  installed guest. Release mode requires the license and reviewed third-party
+  qualification packager ran on the build host, and both archives from
+  `b3d73e8` passed `sha256sum -c SHA256SUMS`. The extracted CLI passed the
+  offline, Git, MCP, and report fixture scripts. That does not qualify either
+  artifact on the installed guest. Release mode requires the license and reviewed third-party
   notices; release approval is separate.
