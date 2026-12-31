@@ -4,8 +4,8 @@ export LC_ALL=C TZ=UTC
 unset CDPATH TAR_OPTIONS GZIP
 umask 022
 
-if [[ $# != 2 || ( $1 != headless && $1 != desktop ) || ! -d $2 ]]; then
-    printf 'Usage: bash %s {headless|desktop} EXISTING_OUTPUT_PARENT\n' "$0" >&2
+if [[ $# != 2 || ( $1 != headless && $1 != desktop && $1 != native-prototype ) || ! -d $2 ]]; then
+    printf 'Usage: bash %s {headless|desktop|native-prototype} EXISTING_OUTPUT_PARENT\n' "$0" >&2
     exit 2
 fi
 [[ $(uname -s) == Linux ]] || { echo 'Run this on Linux.' >&2; exit 1; }
@@ -25,11 +25,13 @@ go_version=$("${build_env[@]}" go env GOVERSION)
 arch=$("${build_env[@]}" go env GOHOSTARCH)
 base="docket-$variant-linux-$arch-$commit"
 
-if [[ $variant == desktop ]]; then
-    "${build_env[@]}" pkg-config --exists --print-errors gtk4 webkitgtk-6.0
+if [[ $variant != headless ]]; then
+    "${build_env[@]}" pkg-config --exists --print-errors gtk4
     gtk_version=$("${build_env[@]}" pkg-config --modversion gtk4)
-    webkit_version=$("${build_env[@]}" pkg-config --modversion webkitgtk-6.0)
     gcc_version=$("${build_env[@]}" gcc -dumpfullversion)
+fi
+if [[ $variant == desktop ]]; then
+    webkit_version=$("${build_env[@]}" pkg-config --modversion webkitgtk-6.0)
 fi
 
 # Both directories are exclusive to this invocation. Keep them rather than
@@ -46,18 +48,26 @@ if [[ $variant == headless ]]; then
     (cd -- "$stage/source" &&
         "${build_env[@]}" GOOS=linux "GOARCH=$arch" CGO_ENABLED=0 \
             go build "${build_flags[@]}" -o "$package/$binary" ./cmd/docket)
-else
+elif [[ $variant == desktop ]]; then
     binary=docket-desktop
     (cd -- "$stage/source/cmd/docket-desktop" &&
         "${build_env[@]}" GOOS=linux "GOARCH=$arch" CGO_ENABLED=1 CC=gcc \
             go build "${build_flags[@]}" -tags production -o "$package/$binary" .)
+else
+    binary=docket-gtk
+    (cd -- "$stage/source" &&
+        "${build_env[@]}" GOOS=linux "GOARCH=$arch" CGO_ENABLED=1 CC=gcc \
+            go build "${build_flags[@]}" -tags gtk4 -o "$package/$binary" ./cmd/docket-gtk)
 fi
 
 {
     printf 'source_commit=%s\nsource_epoch=%s\n' "$commit" "$epoch"
     printf 'variant=%s\ntarget=linux/%s\ngo=%s\n' "$variant" "$arch" "$go_version"
+    if [[ $variant != headless ]]; then
+        printf 'gcc=%s\ngtk4=%s\n' "$gcc_version" "$gtk_version"
+    fi
     if [[ $variant == desktop ]]; then
-        printf 'gcc=%s\ngtk4=%s\nwebkitgtk-6.0=%s\n' "$gcc_version" "$gtk_version" "$webkit_version"
+        printf 'webkitgtk-6.0=%s\n' "$webkit_version"
     fi
 } > "$package/BUILD-INFO.txt"
 chmod 0755 "$package" "$package/$binary"
