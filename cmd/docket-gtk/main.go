@@ -27,7 +27,7 @@ func main() {
 	dir := flag.String("workspace", "", "existing workspace directory")
 	id := flag.String("docket", "", "Docket ID (select using the CLI)")
 	flag.Parse()
-	if *dir == "" || *id == "" || flag.NArg() != 0 {
+	if *dir == "" || flag.NArg() != 0 {
 		flag.Usage()
 		os.Exit(2)
 	}
@@ -45,8 +45,10 @@ func run(dir, id string) error {
 		return err
 	}
 	defer store.Close()
-	if _, err := store.Show(ctx, id); err != nil {
-		return err
+	if id != "" {
+		if _, err := store.Show(ctx, id); err != nil {
+			return err
+		}
 	}
 	handle := cgo.NewHandle(&noteEditor{store: store, id: id})
 	defer handle.Delete()
@@ -59,6 +61,9 @@ func run(dir, id string) error {
 //export loadNote
 func loadNote(handle C.uintptr_t, body **C.char) *C.char {
 	editor := cgo.Handle(handle).Value().(*noteEditor)
+	if editor.id == "" {
+		return C.CString("Choose a project and open a Docket.")
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	text, err := editor.load(ctx)

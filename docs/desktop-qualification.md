@@ -169,9 +169,11 @@ project and Docket selection plus a note editor, and must pass the same
 GUI/CLI reopen and stale-save checks before replacing Wails.
 
 The first native editor is available as `go build -tags gtk4 ./cmd/docket-gtk`
-on Linux with GTK4 development headers. Use `--workspace DIR --docket ID`
-with an existing Docket selected via the CLI. In the installed Ubuntu VM,
+on Linux with GTK4 development headers. Use `--workspace DIR` to select an
+existing project and Docket in the app, or pass `--docket ID` to open directly.
+In the installed Ubuntu VM, the earlier direct-open build of
 the editor saved a note, the CLI read its exact body and advanced it from
 revision 2 to revision 3, and a stale GUI save was rejected while the typed
 draft remained visible. This build directly calls the Go workspace service.
-The project picker, full packaged walkthrough, and shell decision remain open.
+The picker has passed build checks but still needs graphical validation. Search,
+the full packaged walkthrough, and the shell decision remain open.

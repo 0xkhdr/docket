@@ -16,6 +16,8 @@ type noteEditor struct {
 	id       string
 	revision int
 	loaded   bool
+	projects []workspace.Project
+	dockets  []workspace.Docket
 }
 
 func (e *noteEditor) load(ctx context.Context) (string, error) {
