@@ -153,3 +153,36 @@ c8e408a3297d433bc5e277c5de0398fa7a24dfecafa54ca4b3403b997b2d226d  docket-linux-a
 ```
 
 No archive was published. Final release approval is not implied by this ledger.
+
+### HEAD validation: `a592c83a308cd597c142767e5af1b8821edaa6da`
+
+`git rev-parse HEAD` identified `a592c83`, not the earlier `1ec0f3e`
+handoff. `git diff --name-only d7e27df HEAD` listed only this ledger;
+the application source, test scripts, and notice inputs are unchanged.
+The runtime walkthroughs above remain evidence for `d7e27df` and were not
+rerun or relabeled as runs on `a592c83`.
+
+On elementary OS 8.1 (Ubuntu 24.04 base), Linux amd64, Go 1.27.4 and
+GTK4 4.14.5:
+
+- **Passed:** `./scripts/check.sh` (GTK-tagged race tests and vet, and
+  cgo-disabled CLI tests).
+- **Passed:** `./scripts/third-party-notices.sh > "$TMPDIR/notices"` and
+  `cmp THIRD_PARTY_NOTICES "$TMPDIR/notices"`. The reviewed notice inventory
+  did not change.
+- **Passed:** `./scripts/package-linux-amd64.sh "$TMPDIR/archives"` and
+  `(cd "$TMPDIR/archives" && sha256sum -c SHA256SUMS)`. Both archives were
+  built from the exact same HEAD. The new source commit changes package
+  provenance; use this pair's own checksums:
+
+  ```text
+  661d6030d12a0a522e4803eb50bca4bd25e0db68c8711393d13073f8da8dc535  docket-linux-amd64-cli-qualification.tar.gz
+  24fccb3c122b71cbe933a9b98e1407554371003370aba827a15cce2426699cfe  docket-linux-amd64-gtk4-qualification.tar.gz
+  ```
+
+- **Blocked:** No installed Ubuntu 24.04 Desktop amd64 KVM guest with a
+  stock graphical session was available. Guest runtime checks were not run.
+  The operator needs a logged-in graphical session and a way to transfer
+  both archives and `SHA256SUMS`, or a guest operator who can perform and
+  record the [packaged walkthrough](gtk-editor.md).
+- **Deferred:** Live Jira. The existing fixture evidence is unchanged.
