@@ -32,6 +32,21 @@ git show 'a855d40:docs/Docket - Product Specification and Implementation Plan.md
   and checksummed Linux amd64 GitHub prerelease archives after notice review;
   publishing requires explicit approval.
 
+### Reconciliation with the product baseline
+
+Sections 12, 14, and 15 of the specification govern storage, evidence, and
+security across all seven stages. The milestone mapping is: M0–M1 →
+foundation; M1–M2 → offline CLI and GTK4; M3 → Git; M5 → MCP; M4 and M6 →
+reports and optional integrations; M7 → release hardening. Moving Jira after
+the offline workflow does not remove the optional read-only adapter. Live Jira
+tenant acceptance is deferred. Codex contributions are still in scope, but
+the approved initial write surface is one revision-checked note contribution,
+not the baseline's broader draft, decision, and plan tool list.
+
+Findings/questions/decision approval surfaces, broader desktop workflow
+parity, and agent resources/prompts from the baseline have not qualified on
+this candidate; the scoped checks below do not imply full baseline parity.
+
 ## Stages
 
 These are planned command surfaces. Record results against the exact commands
@@ -71,7 +86,7 @@ what was run, what was not, and what is needed to finish.
   recorded the actual checksum checks for both rebuild archives and restored
   the completed task and draft. No service or account was used; the host
   network was not disabled.
-- **Stage 3 guest gate: open.** The current host has GTK4 build dependencies
+- **Stage 3 guest gate: blocked (no guest access).** The current host has GTK4 build dependencies
   but is not an installed Ubuntu 24.04 KVM guest. Obtain access to a disposable
   Ubuntu 24.04 Desktop amd64 KVM guest with stock security settings, an
   interactive graphical session, and the distro GTK4 runtime. Native GTK4 does
@@ -92,12 +107,13 @@ what was run, what was not, and what is needed to finish.
   a synthetic workspace for the real-client check because returned context
   can reach the model provider. Keep that check separate from stdio protocol
   tests and do not request credentials in chat. The built CLI passed
-  `./scripts/acceptance/mcp.sh` with synthetic stdio fixtures. The server is
-  read-only; transactional opt-in contributions remain unimplemented.
+  `./scripts/acceptance/mcp.sh` with synthetic stdio fixtures. Read-only remains
+  the default; explicitly launch with `--contributor ACTOR` to enable scoped
+  note edits with expected revision and exact-retry request IDs.
 - **Stage 6 report fixture: passed.** `./scripts/acceptance/reports.sh`
   exercised local generation, edit provenance, and restore. Jira HTTP
-  contract tests use local TLS fixtures; Jira snapshot persistence and
-  import/refresh are not wired, and no live Jira request was made.
+  contract tests use local TLS fixtures, and workspace fixtures cover Jira
+  import, deduplication, refresh, and stale cached reads. Live Jira is deferred.
 - **Stage 7 packaging mechanics: tested.** `./scripts/check.sh` and the
   qualification packager ran on the build host, and both archives from
   `b3d73e8` passed `sha256sum -c SHA256SUMS`. The extracted CLI passed the

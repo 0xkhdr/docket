@@ -48,6 +48,21 @@ IDs. Endpoints are RFC3339 and standup includes manual evidence recorded
 within that half-open window; it does not infer activity from plan state.
 Nothing publishes automatically.
 
+`mcp serve --project ID` starts a read-only stdio session. An explicitly
+authorized client may launch it with `--contributor codex-local` to add only
+the `save_docket_note` tool. The configured label is attribution, not
+authentication. The task must belong to that project. Pass the loaded note
+revision (or zero for a new note) and a request ID unique to the intended
+write; retry only with identical input. Starting Docket MCP does not contact a
+model provider, but using a Codex turn can send tool content to that provider.
+
+`jira import PROJECT https://TENANT.atlassian.net ISSUE` and `jira refresh
+TASK` make explicit read-only Jira Cloud requests. Supply `DOCKET_JIRA_EMAIL`
+and `DOCKET_JIRA_TOKEN` in the local process environment, never in chat or
+command-line arguments. `jira show TASK` reads the last cached source without
+credentials or network. A failed fetch marks that cache stale; it does not
+delete the task or replace its local title or Markdown. Live Jira is deferred.
+
 Backup writes to a new directory; restore copies it to another new directory.
 Use `verify` to check committed Markdown and SQLite and report recoverable
 unreferenced files. Stage 1 workspaces migrate on opening; Stage 1 backup

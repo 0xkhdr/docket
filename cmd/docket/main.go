@@ -28,13 +28,14 @@ const usage = `Usage: docket [--workspace PATH] [--json] COMMAND
   evidence add TASK SOURCE OUTCOME DESCRIPTION [REFERENCE]
   evidence link TASK EVIDENCE REQUIREMENT LAST_OBSERVED_HEAD | evidence links TASK
   git register OWNER WORKTREE | git observe OWNER | git show OWNER
+  jira import PROJECT SITE ISSUE | jira refresh TASK | jira show TASK
   draft TASK [EVIDENCE_ID ...]
   report generate --expected N TASK mrpr [EVIDENCE_ID ...]
   report generate --expected N TASK standup FROM UNTIL TIMEZONE
   report show TASK KIND [REVISION] | report save --expected N TASK KIND FILE
   complete TASK | archive TASK
   backup NEW_BUNDLE_PATH | restore BUNDLE_PATH | verify
-  mcp serve --project PROJECT
+  mcp serve --project PROJECT [--contributor ACTOR]
 
 FILE may be "-" for stdin. Use --expected 0 for a first save.
 OUTCOME: passed, failed, not-run, or unknown. Evidence is a manual claim.
@@ -230,6 +231,7 @@ var commands = map[string]bounds{
 	"plan add": {2, 2}, "plan done": {2, 2}, "evidence add": {4, 5}, "draft": {1, -1},
 	"evidence link": {4, 4}, "evidence links": {1, 1},
 	"git register": {2, 2}, "git observe": {1, 1}, "git show": {1, 1},
+	"jira import": {3, 3}, "jira refresh": {1, 1}, "jira show": {1, 1},
 	"report generate": {2, -1}, "report show": {2, 3}, "report save": {3, 3},
 	"complete": {1, 1}, "archive": {1, 1}, "backup": {1, 1}, "restore": {1, 1}, "verify": {0, 0},
 }
@@ -241,7 +243,7 @@ func parse(args []string) (request, error) {
 	}
 	req.command, req.args = args[0], args[1:]
 	switch req.command {
-	case "project", "task", "note", "spec", "requirement", "plan", "evidence", "git", "report":
+	case "project", "task", "note", "spec", "requirement", "plan", "evidence", "git", "report", "jira":
 		if len(req.args) > 0 {
 			req.command += " " + req.args[0]
 			req.args = req.args[1:]
@@ -318,6 +320,8 @@ func execute(ctx context.Context, s *workspace.Store, root string, req request, 
 		return s.ObserveGit(ctx, a[0])
 	case "git show":
 		return s.ReadGit(ctx, a[0])
+	case "jira import", "jira refresh", "jira show":
+		return runJira(ctx, s, req)
 	case "draft":
 		return draft(ctx, s, a[0], a[1:])
 	case "report generate", "report show", "report save":

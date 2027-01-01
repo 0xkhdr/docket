@@ -23,8 +23,12 @@ func runMCP(ctx context.Context, root string, explicitWorkspace, machine bool, a
 	flags := flag.NewFlagSet("mcp serve", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	project := flags.String("project", "", "project ID")
+	contributor := flags.String("contributor", "", "enable note contributions with this audit actor")
 	if len(args) == 0 || args[0] != "serve" || flags.Parse(args[1:]) != nil || flags.NArg() != 0 || *project == "" {
-		return fail(2, errors.New("usage: docket [--workspace PATH] mcp serve --project PROJECT"))
+		return fail(2, errors.New("usage: docket [--workspace PATH] mcp serve --project PROJECT [--contributor ACTOR]"))
+	}
+	if *contributor != "" && !mcp.ContributionLabel(*contributor) {
+		return fail(2, errors.New("invalid contributor actor label"))
 	}
 	if explicitWorkspace && root == "" {
 		return fail(2, errors.New("empty --workspace"))
@@ -48,7 +52,27 @@ func runMCP(ctx context.Context, root string, explicitWorkspace, machine bool, a
 		return fail(1, err)
 	}
 	defer reader.Close()
-	if err := mcp.ServeStdio(ctx, mcpWorkspaceReader{reader, *project}, *project); err != nil {
+	var writer mcp.NoteWriter
+	if *contributor != "" {
+		store, err := workspace.OpenExisting(ctx, root)
+		if err != nil {
+			return fail(1, err)
+		}
+		defer store.Close()
+		writer = func(ctx context.Context, owner, request string, expected int, body string) (int, error) {
+			rev, err := store.ContributeNote(ctx, *project, *contributor, request, owner, expected, body)
+			switch {
+			case errors.Is(err, workspace.ErrConflict):
+				err = mcp.ErrStale
+			case errors.Is(err, workspace.ErrRequestReuse):
+				err = mcp.ErrRequestReuse
+			default:
+				err = mcpReadError(err)
+			}
+			return rev, err
+		}
+	}
+	if err := mcp.ServeStdio(ctx, mcpWorkspaceReader{reader, *project}, *project, writer); err != nil {
 		return fail(1, err)
 	}
 	return 0

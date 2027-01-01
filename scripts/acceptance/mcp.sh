@@ -11,6 +11,7 @@ exec python3 - "$1" <<'PY'
 import json
 from pathlib import Path
 import signal
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -137,5 +138,44 @@ with tempfile.TemporaryDirectory() as scratch:
             stderr.seek(0)
             assert not stderr.read(), "unexpected MCP stderr output"
 
-print("Read-only MCP stdio acceptance passed (synthetic fixtures, no model calls).")
+    with tempfile.TemporaryFile(mode="w+t") as stderr:
+        with subprocess.Popen(base + launch + ["--contributor", "codex-fixture"],
+                              text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=stderr) as proc:
+            signal.alarm(20)
+            try:
+                send("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                    "clientInfo": {"name": "fixture", "version": "1"}})
+                send("notifications/initialized", {}, notification=True)
+                tools = send("tools/list", {})["result"]["tools"]
+                assert {t["name"] for t in tools} == {
+                    "get_project", "get_docket_context", "save_docket_note"}
+                def save(docket=task, request="retry-1", expected=2, body="MCP contribution\n"):
+                    return call("save_docket_note", docket_id=docket, request_id=request,
+                                expected_revision=expected, body=body)
+                assert save(docket=other) == save(docket=absent)
+                assert save(docket=other)["isError"]
+                first = save()
+                assert first["structuredContent"] == {"revision": 3}, first
+                run("note", "save", "--expected", "3", task, "-", body="CLI update\n")
+                assert save() == first
+                assert "already used" in save(body="different")["content"][0]["text"]
+                assert "stale" in save(request="retry-2")["content"][0]["text"]
+                assert save(request="oversize", expected=4, body="x" * 8193)["isError"]
+                assert run("note", "show", task)["body"] == "CLI update\n"
+                proc.stdin.close()
+                assert proc.wait(timeout=5) == 0
+            except BaseException:
+                proc.kill()
+                raise
+            finally:
+                signal.alarm(0)
+        stderr.seek(0)
+        assert not stderr.read()
+    with sqlite3.connect(root / "docket.sqlite") as db:
+        assert db.execute("""
+            SELECT project_id,actor,request_id,owner_id,revision FROM note_contributions
+            """).fetchall() == [(project, "codex-fixture", "retry-1", task, 3)]
+
+print("Read-only and opt-in MCP stdio acceptance passed (synthetic fixtures, no model calls).")
 PY

@@ -138,10 +138,25 @@ func (s *Store) SaveDocument(ctx context.Context, owner, kind string, expected i
 }
 
 func (s *Store) saveRevision(ctx context.Context, owner, kind string, expected int, body string, metadata func(*sql.Conn, int) error) (Document, error) {
+	return s.saveRevisionChecked(ctx, owner, kind, expected, body, nil, metadata)
+}
+
+func (s *Store) saveRevisionChecked(ctx context.Context, owner, kind string, expected int, body string, before func(*sql.Conn) (int, error), metadata func(*sql.Conn, int) error) (Document, error) {
 	if !validKind(kind) || expected < 0 || len(body) > MaxDocumentBytes || !utf8.ValidString(body) {
 		return Document{}, ErrInvalid
 	}
+	number := expected + 1
 	err := s.write(ctx, func(c *sql.Conn) error {
+		if before != nil {
+			prior, err := before(c)
+			if err != nil {
+				return err
+			}
+			if prior != 0 {
+				number = prior
+				return nil
+			}
+		}
 		var exists int
 		if err := c.QueryRowContext(ctx, "SELECT 1 FROM records WHERE id=?", owner).Scan(&exists); err != nil {
 			return err
@@ -184,7 +199,7 @@ func (s *Store) saveRevision(ctx context.Context, owner, kind string, expected i
 	if err != nil {
 		return Document{}, err
 	}
-	return Document{OwnerID: owner, Kind: kind, Revision: expected + 1, Body: body}, nil
+	return Document{OwnerID: owner, Kind: kind, Revision: number, Body: body}, nil
 }
 
 func (r *revision) publish(root *os.Root, body string) error {

@@ -28,7 +28,7 @@ var (
 const (
 	databaseName  = "docket.sqlite"
 	applicationID = 0x444F434B // DOCK
-	schemaVersion = 4
+	schemaVersion = 6
 )
 
 type Store struct {
@@ -278,7 +278,7 @@ func (s *Store) write(ctx context.Context, fn func(*sql.Conn) error) (err error)
 }
 
 func migrate(ctx context.Context, c *sql.Conn, version int) error {
-	for _, ddl := range []string{schemaV2, schemaV3, schemaV4}[version-1:] {
+	for _, ddl := range []string{schemaV2, schemaV3, schemaV4, schemaV5, schemaV6}[version-1:] {
 		if _, err := c.ExecContext(ctx, ddl); err != nil {
 			return err
 		}

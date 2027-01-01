@@ -61,10 +61,15 @@ type docketQuery struct {
 
 // ServeStdio runs one session on stdin/stdout. The launch-selected projectID
 // cannot be changed by protocol requests. No diagnostics should go to stdout.
-func ServeStdio(ctx context.Context, reader Reader, projectID string) error {
+type NoteWriter func(ctx context.Context, docketID, requestID string, expected int, body string) (int, error)
+
+func ServeStdio(ctx context.Context, reader Reader, projectID string, writers ...NoteWriter) error {
 	server, err := newServer(reader, projectID)
 	if err != nil {
 		return err
+	}
+	if len(writers) == 1 && writers[0] != nil {
+		addContribution(server, writers[0])
 	}
 	return server.Run(ctx, &sdk.StdioTransport{MaxLineLength: maxRequestBytes})
 }
