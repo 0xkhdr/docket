@@ -186,3 +186,34 @@ GTK4 4.14.5:
   both archives and `SHA256SUMS`, or a guest operator who can perform and
   record the [packaged walkthrough](gtk-editor.md).
 - **Deferred:** Live Jira. The existing fixture evidence is unchanged.
+
+### Packaged GTK4 guest acceptance: `a592c83` — passed
+
+Reused the installed QEMU guest, `Docket clean Ubuntu install`, with a writable
+overlay over the existing disk and a read-only transfer drive. QEMU 8.2.2
+reported `kvm support: enabled`; the guest reported `kvm`, Ubuntu 24.04.4 LTS,
+`x86_64`, Wayland, and `libgtk-4-1:amd64 4.14.5+ds-0ubuntu0.7`.
+AppArmor reported `Y` and `kernel.apparmor_restrict_unprivileged_userns = 1`.
+No security settings were changed; the VM ran without a network adapter.
+
+In the logged-in desktop session, `sha256sum -c SHA256SUMS` returned `OK`
+for both qualification archives listed above. Both extracted `BUILD-INFO.txt`
+files reported `a592c83a308cd597c142767e5af1b8821edaa6da`.
+The [packaged walkthrough](gtk-editor.md) used a fresh synthetic workspace:
+
+1. The packaged CLI saved `Seed [guest].*` at revision 1. GTK4 search for
+   `[guest].*` returned one note-content hit for `Guest Docket`; opening it
+   showed the seeded note.
+2. In GTK4, appended `Desktop saved` and saved. The packaged CLI read back
+   revision 2 with body `Seed [guest].*\nDesktop saved\n`. Closed and
+   relaunched GTK4 against the same workspace and reopened that note.
+3. With `Unsaved desktop draft` visible in the revision-2 editor, saved
+   `CLI revision three\n` using the packaged CLI with `--expected 2`.
+   Attempting the GTK4 save reported `stale document revision: expected 2,
+   current 3` and kept all three desktop draft lines in the editor.
+4. A separate CLI read still returned revision 3 with exactly
+   `CLI revision three\n`; revision 2 was unchanged. After explicit
+   **Discard / Reload** confirmation, GTK4 displayed revision 3.
+
+This closes the packaged GTK4 interoperability gate for the tested archive
+pair. It does not qualify live Jira or authorize release publication.
