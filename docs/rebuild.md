@@ -68,7 +68,7 @@ parent, then commit and push verified slices to `docket/rebuild` only. A blocked
 external gate is not a pass; continue independent implementation and record
 what was run, what was not, and what is needed to finish.
 
-## Qualification status
+## Historical handoff evidence
 
 - **Stage 1 storage checks: passed on Linux amd64.** `go test -race ./...`
   and `go vet ./...` cover multiprocess stale writes, process interruption
@@ -120,3 +120,36 @@ what was run, what was not, and what is needed to finish.
   offline, Git, MCP, and report fixture scripts. That does not qualify either
   artifact on the installed guest. Release mode requires the license and reviewed third-party
   notices; release approval is separate.
+
+## Acceptance candidate: `d7e27df8dbf2afc28eab9ad77eb28ccd2cb7d886`
+
+Starting HEAD matched the `1ec0f3e` handoff. The following checks use the
+candidate, not the historical build. Build host: elementary OS 8.1
+(Ubuntu 24.04 base), Linux x86_64, Go 1.27.4, GTK4 4.14.5.
+`$CLI` below means the executable extracted from the candidate archive.
+
+| Gate | Status | Candidate evidence |
+| --- | --- | --- |
+| 1. Storage and quality | **Passed (automated)** | `./scripts/check.sh` ran GTK-tagged race tests and vet plus cgo-disabled CLI tests. Cross-process, recovery, and restore tests passed; power-loss checks were not run. |
+| 2. Manual offline CLI | **Passed (process network isolation)** | `python3 scripts/acceptance/no-network.py ./scripts/acceptance/offline.sh "$CLI" --real 'Verify the candidate archives' 'Both candidate archives match SHA256SUMS' 'Run sha256sum -c SHA256SUMS' note.md spec.md`. The inherited seccomp filter denied IPv4, IPv6, and Unix socket probes. Both checksums also matched under the same filter. The task had no evidence after the plan step was completed; the operator then recorded the actual checksum result, inspected the local draft, completed and archived the task, and verified a fresh restore. No host security setting changed. The independent `unshare --net true` probe was denied and was not used for acceptance. |
+| 3. Packaged GTK4 | **Blocked (guest access)** | Both archives were built from this commit and passed checksums. No installed Ubuntu 24.04 Desktop amd64 KVM guest with an interactive graphical session was available. Content search, save, restart, competing CLI save, stale rejection, draft retention, and CLI revision preservation were **not run**. Use `docs/gtk-editor.md` on the guest. |
+| 4. Git fixture | **Passed (fixture)** | `./scripts/acceptance/git.sh "$CLI"` exercised linked and detached worktrees, unusual filenames, index preservation, profile hints, and stale evidence. |
+| 4. Real Laravel application | **Passed (focused task)** | Upstream `laravel/laravel` v12.0.0 (`fd51890716808d984eb467cc668b5b3a247161da`), PHP 8.4.1, Laravel 12.78.0. `php artisan test --no-ansi --filter=DocketStatusEndpointTest` failed as expected before registering the route (HTTP 404), then passed on clean disposable commit `8cf5e15cd5d22411071fecfa194dbb3bd5061a05` (1 test, 2 assertions). The extracted CLI classified the route and test changes without touching the index, showed no evidence after `plan done`, and recorded an explicit claim linked to the requirement and tested commit. The draft called it unverified. The full Laravel suite was **not run**. |
+| 5. MCP stdio | **Passed (fixture)** | `./scripts/acceptance/mcp.sh "$CLI"` checked both tool allowlists, project isolation, foreign/missing equality, stale rejection after CLI save, exact replay after head changed, mismatched retry rejection, body bounds, and one attributed audit record. No approval, arbitrary file, shell, or publishing tool was listed. |
+| 5. Codex CLI | **Passed (real client, synthetic data)** | Codex CLI 0.180.0: `codex -a never exec --json --ignore-user-config --ignore-rules --no-read-memories --no-subagents --ephemeral --skip-git-repo-check --web-search disabled --sandbox read-only -C "$SYNTHETIC_DIR" -c "$DOCKET_MCP_CONFIG" ...`. The config ran the extracted CLI with `mcp serve --project ID --contributor codex-qualification` and allowed only `save_docket_note`. The completed MCP event returned revision 1; independent CLI readback matched the exact requested text. |
+| 6. Reports and Jira | **Passed (fixtures); live Jira deferred** | `./scripts/acceptance/reports.sh "$CLI"` checked deterministic drafts, unknown/not-run labeling, edit provenance, and restore. The real CLI workflows separately confirmed a claimed pass was labeled unverified. `./scripts/check.sh` covered the Jira GET transport with local TLS fixtures and workspace import/dedup/refresh/stale tests. No publication or live Jira call was attempted. |
+| 7. Notices and packaging | **Passed (candidate build scope)** | Apache-2.0 `LICENSE`; `./scripts/third-party-notices.sh` inventoried 16 linked Go modules, included their license/patent/third-party texts and Go toolchain copyright, and reproduced the committed notice byte-for-byte. Native shared libraries are OS-supplied, not bundled. `./scripts/package-linux-amd64.sh` and `sha256sum -c SHA256SUMS` passed for both archives. Installed-guest acceptance and publication remain separate. |
+
+`./scripts/package-linux-amd64.sh --release-candidate "$OUT"` also passed,
+and `sha256sum -c SHA256SUMS` passed in `$OUT`. Both release-mode archives
+contained `LICENSE` and `THIRD_PARTY_NOTICES`. The operator walkthroughs and
+Codex checks used the qualification-mode CLI from the same source commit.
+
+Qualification archive checksums (the pair to use for the guest walkthrough):
+
+```text
+c8e408a3297d433bc5e277c5de0398fa7a24dfecafa54ca4b3403b997b2d226d  docket-linux-amd64-cli-qualification.tar.gz
+70daa6b5d4971742e8a86ff8e1d48618e8a021be74aea19ae94e78bcf3d8813f  docket-linux-amd64-gtk4-qualification.tar.gz
+```
+
+No archive was published. Final release approval is not implied by this ledger.
